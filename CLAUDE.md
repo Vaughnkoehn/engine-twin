@@ -8,3 +8,5 @@ Digital twin for the Lance NT 855 / CD200 irrigation engines, so espLadder progr
 - Engine layout facts: engine faces north, driveline out the south to the gearbox, no fan, small square-tube heat exchanger north of and above the engine, cooled inside the well water pipe. From photos: discharge pipe runs north under the stand and out past the tower (not east), gauge labels unverified. Owner corrections: white tank "2" is south of the gearhead; gearhead has a toothed collar between the lower body and the upper drum; black oil dripper barrel on its own stand east of the gearhead with a rusty hose to a T fitting and needle valve low on the east side; black drum at the north end is unidentified.
 - Keep README.md and this file current. Ask before changing behavior the user did not request.
 - Pending: real ESP32 Modbus RTU library, Windows and macOS build checks, GitHub repo (name: engine-twin).
+
+- Oil dripper drum: confirmed by owner as a 55 gal drum lying on its side (modeled on a cradle behind the gearhead, hose to T fitting and needle valve).
