@@ -164,14 +164,22 @@ add(rig, box(0.78, 0.62, 1.55), mat.engine, 0, 1.28, -0.2);          // block
 add(rig, box(0.74, 0.34, 1.5), mat.engine, 0, 1.76, -0.2);           // head
 add(rig, box(0.6, 0.22, 1.35), mat.engineDark, 0, 0.99, -0.2);       // oil pan
 add(rig, box(0.7, 0.12, 1.5), mat.engine, 0, 1.99, -0.2);            // valve cover
-for (let i = 0; i < 3; i++) { // pretzel exhaust manifold on the west face
-  add(rig, box(0.12, 0.2, 0.42), mat.engine, -0.42, 1.68, -0.72 + i * 0.52);
-  const arch = add(rig, new THREE.TorusGeometry(0.16, 0.055, 10, 16, Math.PI), mat.engine, -0.45, 1.76, -0.46 + i * 0.52); arch.rotation.y = Math.PI / 2;
-}
+// manifold: one continuous rail on the west face with six evenly spaced runners to the cylinders, fed at the center by the gas inlet
+{ const zs = [0, 1, 2, 3, 4, 5].map((i) => -0.2 + (i - 2.5) * 0.22);
+  zcyl(rig, 0.07, 1.3, mat.engine, -0.5, 1.7, -0.85);                                              // main rail
+  for (const z of zs) {
+    add(rig, box(0.04, 0.2, 0.14), mat.engineDark, -0.385, 1.72, z);                                // port flange on the head
+    add(rig, cyl(0.045, 0.12, 14), mat.engine, -0.44, 1.72, z).rotation.z = Math.PI / 2;           // runner
+    add(rig, cyl(0.075, 0.03, 16), mat.engineDark, -0.5, 1.72, z + 0.0).rotation.x = Math.PI / 2;    // collar where each runner meets the rail
+  }
+  add(rig, cyl(0.085, 0.04, 16), mat.engineDark, -0.5, 1.72, -0.86).rotation.x = Math.PI / 2;        // rail end caps
+  add(rig, cyl(0.085, 0.04, 16), mat.engineDark, -0.5, 1.72, 0.46).rotation.x = Math.PI / 2;
+  add(rig, cyl(0.1, 0.05, 20), mat.engineDark, -0.5, 1.8, -0.2);                                    // inlet flange at the rail center
+  hose(rig, [[-0.05, 2.3, -0.2], [-0.3, 2.32, -0.2], [-0.5, 2.15, -0.2], [-0.53, 1.95, -0.2], [-0.5, 1.8, -0.2]], 0.055, mat.engineDark); } // gas inlet from the carburetor
 add(rig, box(0.5, 0.06, 1.4), mat.black, 0, 2.08, -0.2);              // instrument rail
 for (let i = 0; i < 7; i++) add(rig, cyl(0.04, 0.07, 14), mat.black, -0.12, 2.15, -0.78 + i * 0.2);
 // air cleaner (stainless drum) and exhaust
-add(rig, cyl(0.24, 0.38, 40), mat.stainless, 0, 2.4, -0.45);
+add(rig, cyl(0.24, 0.38, 40), mat.stainless, 0, 2.4, -0.2);
 const exh = new THREE.Group(); rig.add(exh);
 add(exh, cyl(0.07, 0.95, 16), mat.black, 0.3, 2.55, 0.05);
 add(exh, new THREE.SphereGeometry(0.085, 16, 12), mat.black, 0.3, 3.03, 0.05);
@@ -211,10 +219,10 @@ add(rig, box(0.14, 0.15, 0.14), mat.rustLt, -0.5, 1.02, -0.1);                  
 add(rig, new THREE.SphereGeometry(0.05, 16, 12), M(0x7fae6a, 0.2, 0.1, { transparent: true, opacity: 0.85 }), -0.58, 1.02, -0.1);
 hose(rig, [[-0.47, 1.12, -0.62], [-0.6, 1.0, -0.45], [-0.6, 0.97, 0.05], [-0.5, 1.08, 0.3]], 0.026, mat.black); // lower hoses
 hose(rig, [[-0.47, 1.18, -0.9], [-0.64, 1.02, -0.6], [-0.64, 0.98, 0.2], [-0.5, 1.12, 0.55]], 0.034, mat.black);
-hose(rig, [[-0.05, 2.28, -0.65], [-0.12, 2.44, -0.95], [-0.14, 2.48, -1.3], [-0.1, 2.34, -1.58]], 0.04, mat.black);  // air hose to the tower
-add(rig, cyl(0.1, 0.16, 20), mat.engineDark, 0, 2.17, -0.45);                          // carburetor and gas valve under the air cleaner
-strut(rig, [-0.1, 2.17, -0.45], [-0.1, 2.17, -0.3], 0.01, mat.steel);
-hose(rig, [[-0.1, 2.17, -0.3], [-0.42, 2.03, -0.3], [-0.48, 1.6, -0.25], [-0.46, 1.22, -0.12]], 0.01, mat.steel);        // throttle cable run
+hose(rig, [[-0.05, 2.28, -0.42], [-0.12, 2.44, -0.95], [-0.14, 2.48, -1.3], [-0.1, 2.34, -1.58]], 0.04, mat.black);  // air hose to the tower
+add(rig, cyl(0.1, 0.16, 20), mat.engineDark, 0, 2.17, -0.2);                          // carburetor and gas valve under the air cleaner
+strut(rig, [-0.1, 2.17, -0.2], [-0.1, 2.17, -0.05], 0.01, mat.steel);
+hose(rig, [[-0.1, 2.17, -0.05], [-0.42, 2.03, -0.05], [-0.48, 1.6, -0.25], [-0.46, 1.22, -0.12]], 0.01, mat.steel);        // throttle cable run
 add(rig, cyl(0.025, 0.16, 12), brass, 0.12, 2.17, 0.5);                                // brass shutoff at the rail's south end
 add(rig, cyl(0.008, 0.12, 8), mat.black, 0.12, 2.25, 0.5).rotation.z = Math.PI / 2;
 add(rig, cyl(0.015, 0.03, 12), mat.white, -0.47, 1.28, 0.29).rotation.z = Math.PI / 2;  // switch on the CD200

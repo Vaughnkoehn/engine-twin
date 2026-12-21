@@ -10,3 +10,4 @@ Digital twin for the Lance NT 855 / CD200 irrigation engines, so espLadder progr
 - Pending: real ESP32 Modbus RTU library, Windows and macOS build checks, GitHub repo (name: engine-twin).
 
 - Oil dripper drum: confirmed by owner as a 55 gal drum lying on its side (modeled on a cradle behind the gearhead, hose to T fitting and needle valve).
+- Manifold: one continuous rail on the west face with 6 evenly spaced runners (z spacing 0.22 centered on the head), gas inlet hose from the carburetor at the rail center. Air cleaner and carburetor centered on the engine (z -0.2). Owner described it; which side the real manifold is on is unverified.
