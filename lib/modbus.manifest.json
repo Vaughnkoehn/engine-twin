@@ -1,0 +1,16 @@
+{
+  "id": "modbus",
+  "name": "Modbus (Engine Twin)",
+  "version": "0.1.0",
+  "include": [],
+  "deps": [],
+  "settings": [],
+  "functions": [
+    { "id": "read", "name": "MB_READ", "label": "Read one holding register (40009 style or zero based address)",
+      "args": [{ "name": "addr", "type": "int" }], "ret": "int", "expr": "0" },
+    { "id": "write", "name": "MB_WRITE", "label": "Write one holding register",
+      "args": [{ "name": "addr", "type": "int" }, { "name": "value", "type": "int" }], "ret": null, "code": "" },
+    { "id": "ok", "name": "MB_OK", "label": "1 when the Modbus link to the CD200 (or the sim) is up",
+      "args": [], "ret": "bool", "expr": "0" }
+  ]
+}

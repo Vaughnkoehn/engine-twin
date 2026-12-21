@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.14)
+project(engine_twin CXX C)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+add_executable(engine-twin host/main.cpp vendor/ladder_vm.cpp)
+target_include_directories(engine-twin PRIVATE vendor host)
+
+find_package(Threads REQUIRED)
+target_link_libraries(engine-twin PRIVATE Threads::Threads)
+if(WIN32)
+  target_link_libraries(engine-twin PRIVATE ws2_32)
+  target_compile_definitions(engine-twin PRIVATE _WIN32_WINNT=0x0A00)
+endif()

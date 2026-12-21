@@ -1,0 +1,338 @@
+{
+  "format": "esp32-ladder",
+  "version": 3,
+  "name": "Engine Twin RPM hold",
+  "board": "esp32_devkit_v1",
+  "scanMs": 20,
+  "deviceHost": "espladder.local",
+  "tags": [
+    {
+      "name": "EngRunning",
+      "type": "BOOL",
+      "kind": "input",
+      "desc": "Engine running (twin pin 32)",
+      "pin": 32,
+      "pull": "none",
+      "invert": false,
+      "slot": 0,
+      "slotType": "BOOL",
+      "slotId": 1
+    },
+    {
+      "name": "HiTemp",
+      "type": "BOOL",
+      "kind": "input",
+      "desc": "",
+      "pin": 33,
+      "pull": "none",
+      "invert": false,
+      "slot": 1,
+      "slotType": "BOOL",
+      "slotId": 2
+    },
+    {
+      "name": "LowOil",
+      "type": "BOOL",
+      "kind": "input",
+      "desc": "",
+      "pin": 34,
+      "pull": "none",
+      "invert": false,
+      "slot": 2,
+      "slotType": "BOOL",
+      "slotId": 3
+    },
+    {
+      "name": "ThrOpen",
+      "type": "BOOL",
+      "kind": "output",
+      "desc": "Throttle actuator open",
+      "pin": 25,
+      "pull": "none",
+      "invert": false,
+      "slot": 3,
+      "slotType": "BOOL",
+      "slotId": 4
+    },
+    {
+      "name": "ThrClose",
+      "type": "BOOL",
+      "kind": "output",
+      "desc": "Throttle actuator close",
+      "pin": 26,
+      "pull": "none",
+      "invert": false,
+      "slot": 4,
+      "slotType": "BOOL",
+      "slotId": 5
+    },
+    {
+      "name": "Rpm",
+      "type": "INT",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "slot": 5,
+      "slotType": "INT",
+      "slotId": 6
+    },
+    {
+      "name": "SetLo",
+      "type": "INT",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "init": 1150,
+      "slot": 6,
+      "slotType": "INT",
+      "slotId": 7
+    },
+    {
+      "name": "SetHi",
+      "type": "INT",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "init": 1250,
+      "slot": 7,
+      "slotType": "INT",
+      "slotId": 8
+    },
+    {
+      "name": "Zero",
+      "type": "BOOL",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "slot": 8,
+      "slotType": "BOOL",
+      "slotId": 9
+    },
+    {
+      "name": "Shutdown",
+      "type": "BOOL",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "slot": 9,
+      "slotType": "BOOL",
+      "slotId": 10
+    },
+    {
+      "name": "CloseCmd",
+      "type": "INT",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "slot": 10,
+      "slotType": "INT",
+      "slotId": 11
+    }
+  ],
+  "programs": [
+    {
+      "name": "Main",
+      "mode": "scan",
+      "intervalMs": 100,
+      "rungs": [
+        {
+          "comment": "Read CD200 RPM (register 40009)",
+          "elements": [
+            {
+              "t": "XIO",
+              "tag": "Zero"
+            },
+            {
+              "t": "LIB",
+              "lib": "MB",
+              "fn": "read",
+              "args": [
+                "40009"
+              ],
+              "ret": "Rpm"
+            }
+          ]
+        },
+        {
+          "comment": "Alarms latch a shutdown (nothing opens the throttle while set)",
+          "elements": [
+            {
+              "t": "XIC",
+              "tag": "HiTemp"
+            },
+            {
+              "t": "OTL",
+              "tag": "Shutdown"
+            }
+          ]
+        },
+        {
+          "comment": "",
+          "elements": [
+            {
+              "t": "XIC",
+              "tag": "LowOil"
+            },
+            {
+              "t": "OTL",
+              "tag": "Shutdown"
+            }
+          ]
+        },
+        {
+          "comment": "Below the band: open the throttle",
+          "elements": [
+            {
+              "t": "XIC",
+              "tag": "EngRunning"
+            },
+            {
+              "t": "XIO",
+              "tag": "Shutdown"
+            },
+            {
+              "t": "LES",
+              "a": "Rpm",
+              "b": "SetLo"
+            },
+            {
+              "t": "OTE",
+              "tag": "ThrOpen"
+            }
+          ]
+        },
+        {
+          "comment": "Collect close requests (one coil per output, so no double coil)",
+          "elements": [
+            {
+              "t": "XIO",
+              "tag": "Zero"
+            },
+            {
+              "t": "CLR",
+              "dest": "CloseCmd"
+            }
+          ]
+        },
+        {
+          "comment": "Above the band",
+          "elements": [
+            {
+              "t": "GRT",
+              "a": "Rpm",
+              "b": "SetHi"
+            },
+            {
+              "t": "MOV",
+              "a": "1",
+              "dest": "CloseCmd"
+            }
+          ]
+        },
+        {
+          "comment": "Shutdown",
+          "elements": [
+            {
+              "t": "XIC",
+              "tag": "Shutdown"
+            },
+            {
+              "t": "MOV",
+              "a": "1",
+              "dest": "CloseCmd"
+            }
+          ]
+        },
+        {
+          "comment": "Close the throttle",
+          "elements": [
+            {
+              "t": "GRT",
+              "a": "CloseCmd",
+              "b": "0"
+            },
+            {
+              "t": "OTE",
+              "tag": "ThrClose"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "active": 0,
+  "libs": [
+    {
+      "name": "MB",
+      "id": "modbus",
+      "settings": {}
+    }
+  ],
+  "manifests": {
+    "modbus": {
+      "id": "modbus",
+      "name": "Modbus (Engine Twin)",
+      "version": "0.1.0",
+      "include": [],
+      "deps": [],
+      "settings": [],
+      "functions": [
+        {
+          "id": "read",
+          "name": "MB_READ",
+          "label": "Read one holding register (40009 style or zero based address)",
+          "args": [
+            {
+              "name": "addr",
+              "type": "int"
+            }
+          ],
+          "ret": "int",
+          "expr": "0"
+        },
+        {
+          "id": "write",
+          "name": "MB_WRITE",
+          "label": "Write one holding register",
+          "args": [
+            {
+              "name": "addr",
+              "type": "int"
+            },
+            {
+              "name": "value",
+              "type": "int"
+            }
+          ],
+          "ret": null,
+          "code": ""
+        },
+        {
+          "id": "ok",
+          "name": "MB_OK",
+          "label": "1 when the Modbus link to the CD200 (or the sim) is up",
+          "args": [],
+          "ret": "bool",
+          "expr": "0"
+        }
+      ]
+    }
+  },
+  "forces": [],
+  "forcesOn": true,
+  "retainPeriod": 30,
+  "slotTop": 11,
+  "slotSeq": 11
+}
