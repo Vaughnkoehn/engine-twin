@@ -73,7 +73,7 @@
 </section>
 <div class="note">Drag to orbit, scroll to zoom, right drag to pan. Gauge labels and the actuator are placeholders until checked against the real engine.</div>
 <nav class="views" aria-label="Camera views">
-  <button data-v="west">West side</button><button data-v="north">North end</button><button data-v="gear">Gearbox</button>
+  <button data-v="west">West side</button><button data-v="engine">Engine close-up</button><button data-v="north">North end</button><button data-v="gear">Gearbox</button><button data-v="oiler">Oiler</button>
   <button data-v="top">Overhead</button><button data-v="iso">Whole site</button>
 </nav>
 
@@ -122,15 +122,23 @@ const mat = {
   red: M(0x7d2b24, 0.5, 0.3), tan: M(0xbfb28c, 0.8, 0.05), concrete: M(0x8f8a80, 1, 0), dirt: M(0x9a7857, 1, 0), poly: M(0xf1f0ea, 0.45, 0, { transparent: true, opacity: 0.92 }),
   battery: M(0x222427, 0.6, 0.2), orange: M(0xd9731f, 0.5, 0.3), water: M(0x5fb4ff, 0.3, 0, { emissive: 0x1d5a99, emissiveIntensity: 0.6 }), green: M(0x3f6b43, 0.7, 0.3), white: M(0xe9e7de, 0.7, 0),
 };
+mat.stand = M(0x3a3631, 0.85, 0.3);
 const add = (parent, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const cyl = (r, h, s = 32, r2) => new THREE.CylinderGeometry(r2 ?? r, r, h, s);
 // A cylinder lying along z (for pipes and shafts)
 const zcyl = (parent, r, len, m, x, y, z0) => { const o = add(parent, cyl(r, len, 24), m, x, y, z0 + len / 2); o.rotation.x = Math.PI / 2; return o; };
 
+// A rod between two points, and a hose along a curve
+const _up = new THREE.Vector3(0, 1, 0);
+function strut(parent, a, b, r, m) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
+  const o = add(parent, cyl(r, d.length(), 10), m); o.position.copy(A.clone().add(B).multiplyScalar(0.5)); o.quaternion.setFromUnitVectors(_up, d.normalize()); return o; }
+function hose(parent, pts, r, m) { const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))); return add(parent, new THREE.TubeGeometry(c, 40, r, 8, false), m); }
+const brass = new THREE.MeshStandardMaterial({ color: 0xb08a3a, roughness: 0.35, metalness: 0.8 });
+
 // ---------- ground and pad ----------
 const ground = add(scene, new THREE.PlaneGeometry(300, 300), mat.dirt); ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
-add(scene, box(7.2, 0.08, 10), mat.concrete, 0.3, 0.04, -0.2);
+add(scene, box(7.2, 0.08, 12.4), mat.concrete, 0.3, 0.04, 1.0);
 for (let i = 0; i < 30; i++) { // scrub and weeds around the pad
   const t = add(scene, cyl(0.02, 0.35 + Math.random() * 0.3, 5, 0.1), M(0x6f7f3f, 1, 0), (Math.random() - 0.5) * 16, 0.17, (Math.random() - 0.5) * 16);
   if (Math.abs(t.position.x - 0.3) < 3.7 && Math.abs(t.position.z + 0.2) < 5.2) t.visible = false;
@@ -140,10 +148,16 @@ for (let i = 0; i < 5; i++) { const p = add(scene, box(0.04, 1.4, 0.04), mat.gre
 // ---------- engine stand and engine ----------
 const rig = new THREE.Group(); scene.add(rig); // everything that shakes with the engine
 const stand = new THREE.Group(); scene.add(stand);
-add(stand, box(1.3, 0.06, 2.35), mat.engineDark, 0, 0.9, -0.12);
-[[-0.6, -1.2], [0.6, -1.2], [-0.6, 0.95], [0.6, 0.95]].forEach(([x, z]) => add(stand, box(0.07, 0.88, 0.07), mat.engineDark, x, 0.44, z));
-add(stand, box(1.3, 0.06, 0.06), mat.engineDark, 0, 0.5, -1.2); add(stand, box(1.3, 0.06, 0.06), mat.engineDark, 0, 0.5, 0.95);
-add(stand, box(0.06, 0.06, 2.2), mat.engineDark, -0.6, 0.5, -0.12); add(stand, box(0.06, 0.06, 2.2), mat.engineDark, 0.6, 0.5, -0.12);
+add(stand, box(1.3, 0.06, 2.35), mat.stand, 0, 0.9, -0.12);
+[[-0.6, -1.2], [0.6, -1.2], [-0.6, 0.95], [0.6, 0.95]].forEach(([x, z]) => add(stand, box(0.07, 0.88, 0.07), mat.stand, x, 0.44, z));
+add(stand, box(1.3, 0.06, 0.06), mat.stand, 0, 0.5, -1.2); add(stand, box(1.3, 0.06, 0.06), mat.stand, 0, 0.5, 0.95);
+add(stand, box(0.06, 0.06, 2.2), mat.stand, -0.6, 0.5, -0.12); add(stand, box(0.06, 0.06, 2.2), mat.stand, 0.6, 0.5, -0.12);
+
+// heavier frame: edge channels and diagonal braces, as in the photos
+for (const x of [-0.68, 0.68]) add(stand, box(0.06, 0.12, 2.4), mat.stand, x, 0.86, -0.12);
+for (const z of [-1.3, 1.06]) add(stand, box(1.4, 0.12, 0.06), mat.stand, 0, 0.86, z);
+for (const x of [-0.6, 0.6]) { strut(stand, [x, 0.5, -1.2], [x, 0.88, -0.55], 0.022, mat.stand); strut(stand, [x, 0.5, 0.95], [x, 0.88, 0.3], 0.022, mat.stand); }
+for (const x of [-0.6, 0.6]) for (const z of [-1.2, 0.95]) add(stand, box(0.2, 0.03, 0.2), mat.stand, x, 0.015, z);
 
 // block, head, manifold, sump
 add(rig, box(0.78, 0.62, 1.55), mat.engine, 0, 1.28, -0.2);          // block
@@ -151,8 +165,8 @@ add(rig, box(0.74, 0.34, 1.5), mat.engine, 0, 1.76, -0.2);           // head
 add(rig, box(0.6, 0.22, 1.35), mat.engineDark, 0, 0.99, -0.2);       // oil pan
 add(rig, box(0.7, 0.12, 1.5), mat.engine, 0, 1.99, -0.2);            // valve cover
 for (let i = 0; i < 3; i++) { // pretzel exhaust manifold on the west face
-  add(rig, box(0.12, 0.2, 0.42), mat.engine, -0.42, 1.86, -0.72 + i * 0.52);
-  const arch = add(rig, new THREE.TorusGeometry(0.2, 0.06, 10, 16, Math.PI), mat.engine, -0.45, 1.97, -0.46 + i * 0.52); arch.rotation.y = Math.PI / 2;
+  add(rig, box(0.12, 0.2, 0.42), mat.engine, -0.42, 1.68, -0.72 + i * 0.52);
+  const arch = add(rig, new THREE.TorusGeometry(0.16, 0.055, 10, 16, Math.PI), mat.engine, -0.45, 1.76, -0.46 + i * 0.52); arch.rotation.y = Math.PI / 2;
 }
 add(rig, box(0.5, 0.06, 1.4), mat.black, 0, 2.08, -0.2);              // instrument rail
 for (let i = 0; i < 7; i++) add(rig, cyl(0.04, 0.07, 14), mat.black, -0.12, 2.15, -0.78 + i * 0.2);
@@ -169,16 +183,43 @@ add(rig, box(0.78, 0.84, 0.5), mat.tan, 0, 1.4, 0.82);               // flywheel
 const bell = add(rig, cyl(0.37, 0.2, 40), mat.tan, 0, 1.4, 1.14); bell.rotation.x = Math.PI / 2;
 const face = add(rig, cyl(0.33, 0.04, 40), M(0xb59a68, 0.5, 0.5), 0, 1.4, 1.26); face.rotation.x = Math.PI / 2;
 // west face: gauge panel, CD200, starter, battery, small oil cooler
-const panel = add(rig, box(0.03, 0.46, 0.5), mat.black, -0.4, 1.45, 0.38);
-const cd200 = add(rig, box(0.06, 0.2, 0.26), mat.grey, -0.44, 1.38, 0.4);
+const panel = add(rig, box(0.03, 0.42, 0.5), mat.black, -0.4, 1.3, 0.38);
+const cd200 = add(rig, box(0.06, 0.2, 0.26), mat.grey, -0.44, 1.2, 0.4);
 { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
   g.fillStyle = '#d9d3b4'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#222'; g.font = 'bold 34px sans-serif'; g.fillText('altronic', 40, 55);
   g.font = '15px sans-serif'; g.fillText('CD200  PROGRAMMABLE IGNITION', 22, 88);
   const t = new THREE.CanvasTexture(c); const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.11), new THREE.MeshBasicMaterial({ map: t }));
-  lab.position.set(-0.476, 1.38, 0.4); lab.rotation.y = -Math.PI / 2; rig.add(lab); }
+  lab.position.set(-0.476, 1.2, 0.4); lab.rotation.y = -Math.PI / 2; rig.add(lab); }
 add(rig, cyl(0.1, 0.3, 24), mat.engineDark, -0.5, 1.0, 0.45).rotation.z = Math.PI / 2; // starter
 add(rig, box(0.3, 0.22, 0.3), mat.battery, -0.58, 1.04, 0.74);       // battery on the deck, west side
 add(rig, box(0.04, 0.2, 0.24), mat.grey, -0.42, 1.0, 0.05);          // small finned core
+// ---- detail pass from the photos and video ----
+{ const c = document.createElement('canvas'); c.width = 1536; c.height = 768; const g = c.getContext('2d'); g.clearRect(0, 0, 1536, 768);
+  const plate = (x, y, w, h) => { g.fillStyle = 'rgba(80,70,50,0.28)'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(60,50,35,0.55)'; g.lineWidth = 4; g.strokeRect(x, y, w, h);
+    g.fillStyle = 'rgba(50,45,35,0.7)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x + 14 + (w - 28) * (i % 3) / 2, y + 14 + (h - 28) * Math.floor(i / 3), 5, 0, 7); g.fill(); } };
+  plate(120, 410, 330, 150); plate(560, 380, 250, 190); plate(900, 120, 300, 130); plate(60, 120, 260, 130);
+  g.fillStyle = 'rgba(30,25,15,0.35)'; for (let i = 0; i < 9; i++) g.fillRect(100 + i * 170, 0, 8 + (i % 3) * 5, 768); // vertical grime streaks
+  g.fillStyle = 'rgba(40,35,25,0.28)'; g.fillRect(0, 700, 1536, 68);
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  decal.position.set(-0.393, 1.4, -0.2); decal.rotation.y = -Math.PI / 2; rig.add(decal); }
+add(rig, box(0.7, 0.6, 0.1), mat.tan, 0, 1.28, -1.0);                                  // front gear cover behind the pulleys
+add(rig, box(0.14, 0.36, 0.3), mat.tan, -0.47, 1.25, -0.72);                           // accessory drive on the west front corner
+add(rig, cyl(0.03, 0.12, 10), mat.engineDark, -0.56, 1.32, -0.72).rotation.z = Math.PI / 2;
+add(rig, cyl(0.025, 0.1, 10), mat.engineDark, -0.56, 1.16, -0.78).rotation.z = Math.PI / 2;
+add(rig, box(0.14, 0.15, 0.14), mat.rustLt, -0.5, 1.02, -0.1);                        // oil level sight box
+add(rig, new THREE.SphereGeometry(0.05, 16, 12), M(0x7fae6a, 0.2, 0.1, { transparent: true, opacity: 0.85 }), -0.58, 1.02, -0.1);
+hose(rig, [[-0.47, 1.12, -0.62], [-0.6, 1.0, -0.45], [-0.6, 0.97, 0.05], [-0.5, 1.08, 0.3]], 0.026, mat.black); // lower hoses
+hose(rig, [[-0.47, 1.18, -0.9], [-0.64, 1.02, -0.6], [-0.64, 0.98, 0.2], [-0.5, 1.12, 0.55]], 0.034, mat.black);
+hose(rig, [[-0.05, 2.28, -0.65], [-0.12, 2.44, -0.95], [-0.14, 2.48, -1.3], [-0.1, 2.34, -1.58]], 0.04, mat.black);  // air hose to the tower
+add(rig, cyl(0.1, 0.16, 20), mat.engineDark, 0, 2.17, -0.45);                          // carburetor and gas valve under the air cleaner
+strut(rig, [-0.1, 2.17, -0.45], [-0.1, 2.17, -0.3], 0.01, mat.steel);
+hose(rig, [[-0.1, 2.17, -0.3], [-0.42, 2.03, -0.3], [-0.48, 1.6, -0.25], [-0.46, 1.22, -0.12]], 0.01, mat.steel);        // throttle cable run
+add(rig, cyl(0.025, 0.16, 12), brass, 0.12, 2.17, 0.5);                                // brass shutoff at the rail's south end
+add(rig, cyl(0.008, 0.12, 8), mat.black, 0.12, 2.25, 0.5).rotation.z = Math.PI / 2;
+add(rig, cyl(0.015, 0.03, 12), mat.white, -0.47, 1.28, 0.29).rotation.z = Math.PI / 2;  // switch on the CD200
+for (const z of [0.5, 0.58]) add(rig, cyl(0.015, 0.03, 12), mat.stainless, -0.42, 1.38, z).rotation.z = Math.PI / 2;
+add(rig, box(0.02, 0.2, 0.16), M(0x2a2a28, 0.9, 0.2), -0.4, 1.72, 0.9);                // pocket in the flywheel housing top
 // gauges: four dials with real needles
 const gauges = [];
 function dial(label, x, y, z, max, unit) {
@@ -193,16 +234,18 @@ function dial(label, x, y, z, max, unit) {
   const needle = new THREE.Mesh(box(0.004, 0.045, 0.002), new THREE.MeshBasicMaterial({ color: 0xc0281c })); needle.position.y = 0.02; pivot.add(needle);
   gauges.push({ pivot, max }); return g;
 }
-dial('OIL', -0.42, 1.62, 0.2, 80, 'psi'); dial('WATER', -0.42, 1.62, 0.32, 250, 'F'); dial('VOLTS', -0.42, 1.62, 0.44, 16, 'V'); dial('RPM', -0.42, 1.62, 0.56, 2000, 'rpm');
+dial('OIL', -0.42, 1.45, 0.2, 80, 'psi'); dial('WATER', -0.42, 1.45, 0.32, 250, 'F'); dial('VOLTS', -0.42, 1.45, 0.44, 16, 'V'); dial('RPM', -0.42, 1.45, 0.56, 2000, 'rpm');
 // throttle actuator (planned part): fixed bracket on the block, rod to the vernier cable
-const act = new THREE.Group(); act.position.set(-0.5, 1.2, -0.1); rig.add(act);
+const act = new THREE.Group(); act.position.set(-0.46, 1.2, -0.62); rig.add(act);
+add(rig, box(0.1, 0.1, 0.06), mat.steel, -0.42, 1.2, -0.68);  // bracket on the block
 add(act, box(0.06, 0.06, 0.3), mat.orange, 0, 0, 0);
 const rod = add(act, cyl(0.012, 0.3, 12), mat.stainless, 0, 0, 0.3); rod.rotation.x = Math.PI / 2;
 add(act, box(0.05, 0.05, 0.03), mat.stainless, 0, 0, 0.45);
 // engine vibration group moves the whole rig a hair
 // ---------- heat exchanger tower and pump housing (north end) ----------
 const hx = new THREE.Group(); hx.position.set(-0.05, 0, -1.62); scene.add(hx);
-add(hx, box(0.32, 1.55, 0.5), mat.tan, 0, 1.68, 0);
+add(hx, box(0.16, 1.55, 0.5), mat.tan, -0.08, 1.68, 0); add(hx, box(0.16, 1.25, 0.5), mat.tan, 0.1, 1.53, 0);
+add(hx, cyl(0.025, 1.45, 10), mat.black, -0.2, 1.62, 0.27);
 add(hx, box(0.4, 0.06, 0.58), mat.engineDark, 0, 0.9, 0);
 const cap = add(hx, cyl(0.06, 0.1, 20), M(0x8a6a38, 0.5, 0.7, { emissive: 0x000000 }), 0.0, 2.5, -0.05);
 const pumpHousing = add(hx, cyl(0.2, 0.16, 8), mat.blue, -0.24, 1.75, 0); pumpHousing.rotation.z = Math.PI / 2; pumpHousing.material = M(0x6f8796, 0.6, 0.3);
@@ -224,13 +267,30 @@ const head = new THREE.Group(); head.position.set(0, 0, 2.95); scene.add(head);
 add(head, cyl(0.6, 0.12, 36), mat.blue, 0, 0.06, 0);
 add(head, cyl(0.44, 0.45, 36, 0.52), mat.blue, 0, 0.34, 0);
 add(head, cyl(0.38, 1.1, 40, 0.38), mat.grey, 0, 1.12, 0);
-add(head, cyl(0.31, 0.28, 40, 0.38), mat.grey, 0, 1.8, 0);
+add(head, cyl(0.37, 0.34, 40), mat.grey, 0, 1.85, 0);        // plain upper drum
+add(head, cyl(0.355, 0.1, 40), mat.steel, 0, 1.67, 0);         // gear collar between the lower body and the drum
+for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; const t = add(head, box(0.05, 0.1, 0.035), mat.steel, Math.cos(a) * 0.37, 1.67, Math.sin(a) * 0.37); t.rotation.y = -a; }
+// oil inlet: boss on the east side, T fitting and needle valve with a drip tube
+add(head, cyl(0.05, 0.1, 14), mat.black, 0.4, 1.0, 0).rotation.z = Math.PI / 2;
+add(head, cyl(0.03, 0.14, 12), M(0x1e1a14, 0.8, 0.3), 0.5, 1.0, 0).rotation.z = Math.PI / 2;
+add(head, cyl(0.022, 0.14, 12), M(0x1e1a14, 0.8, 0.3), 0.55, 1.0, 0);
+add(head, cyl(0.006, 0.22, 8), mat.black, 0.55, 0.82, 0);
+strut(head, [0.4, 1.2, 0.05], [0.58, 1.27, 0.2], 0.012, mat.black);
 add(head, cyl(0.2, 0.34, 24), mat.grey, 0, 1.4, -0.34).rotation.x = Math.PI / 2;
 const cap2 = new THREE.Group(); cap2.position.y = 2.0; head.add(cap2);
 add(cap2, cyl(0.45, 0.1, 40), mat.red, 0, 0.05, 0); add(cap2, cyl(0.3, 0.12, 40), mat.red, 0, 0.16, 0);
 add(cap2, box(0.04, 0.04, 0.4), mat.black, 0, 0.23, 0); // spokes so rotation shows
 add(head, new THREE.TorusGeometry(0.05, 0.015, 8, 16), mat.steel, 0, 2.32, 0);
 
+// oil dripper barrel on its own stand behind the gearhead (east side)
+{ const b = new THREE.Group(); b.position.set(0.85, 0, 2.95); scene.add(b);
+  for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) add(b, box(0.04, 1.25, 0.04), mat.stand, x, 0.63, z);
+  add(b, box(0.5, 0.04, 0.5), mat.stand, 0, 1.25, 0); add(b, box(0.44, 0.04, 0.04), mat.stand, 0, 0.6, 0.2); add(b, box(0.44, 0.04, 0.04), mat.stand, 0, 0.6, -0.2);
+  add(b, cyl(0.26, 0.9, 32), M(0x232424, 0.55, 0.45), 0, 1.72, 0); add(b, cyl(0.1, 0.04, 20), mat.steel, 0.1, 2.19, 0.05);
+  hose(b, [[-0.2, 1.3, 0], [-0.26, 1.5, 0.0], [-0.34, 1.52, 0.0], [-0.34, 1.25, 0.0], [-0.3, 1.04, 0.0]], 0.015, M(0x3a2c1c, 0.9, 0.2)); }
+// grease or oil line with a valve into the west side of the gearhead
+add(scene, cyl(0.03, 0.9, 12), mat.steel, -0.85, 0.75, 2.95).rotation.z = Math.PI / 2;
+add(scene, new THREE.SphereGeometry(0.07, 12, 10), mat.grey, -0.78, 0.75, 2.95);
 // ---------- discharge pipe: elbow under the driveline, north under the stand, out past the tower ----------
 const path = [[0, 0.45, 2.95], [0, 0.42, 2.0], [0, 0.42, -3.6], [0, -0.3, -3.6]];
 zcyl(scene, 0.16, 6.4, mat.rust, 0, 0.42, -3.6).material = mat.rust;
@@ -240,7 +300,10 @@ for (const z of [1.45, -0.6, -2.9]) add(scene, cyl(0.26, 0.05, 28), mat.rustLt, 
 add(scene, cyl(0.16, 0.4, 20), mat.rust, 0, 0.2, -3.6);
 add(scene, box(0.8, 0.05, 0.8), mat.concrete, 0, 0.09, -3.6);
 // tall poly tank behind the engine (east)
-add(scene, cyl(0.95, 2.2, 48), mat.poly, 2.0, 1.1, -0.6); add(scene, cyl(0.3, 0.12, 24), mat.white, 2.0, 2.26, -0.6);
+add(scene, cyl(0.95, 2.2, 48), mat.poly, 0.4, 1.1, 4.8); add(scene, cyl(0.3, 0.12, 24), mat.white, 0.4, 2.26, 4.8);
+{ const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#2a2a26'; g.font = 'bold 110px sans-serif'; g.textAlign = 'center'; g.fillText('2', 64, 100);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; const n = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+  n.position.set(-0.556, 1.0, 4.8); n.rotation.y = -Math.PI / 2; scene.add(n); }
 
 // ---------- water and exhaust particles ----------
 const flow = []; const flowGeo = new THREE.SphereGeometry(0.045, 8, 6);
@@ -295,7 +358,7 @@ $('bWater').onclick = async (e) => {
 
 // ---------- camera views ----------
 const views = {
-  west: [[-6.2, 2.2, 0.2], [0, 1.4, 0.2]], north: [[0.4, 2.2, -8], [0, 1.4, 0]], gear: [[-3.4, 2.2, 5.2], [0, 1.3, 2.4]],
+  west: [[-6.2, 2.2, 0.2], [0, 1.4, 0.2]], engine: [[-2.7, 1.9, 0.5], [0, 1.45, -0.1]], north: [[0.4, 2.2, -8], [0, 1.4, 0]], gear: [[-3.2, 2.5, 1.2], [0.2, 1.7, 2.95]], oiler: [[4.0, 2.2, 1.0], [0.55, 1.4, 2.95]],
   top: [[0.1, 14, 0.8], [0, 0, 0.2]], iso: [[-8.5, 5.2, 7.5], [0.3, 1.2, 0]],
 };
 let tween = null;
