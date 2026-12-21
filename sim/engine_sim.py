@@ -111,6 +111,8 @@ async def modbus_client(reader, writer):
     finally:
         writer.close()
 
+CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Private-Network": "true", "Access-Control-Allow-Headers": "*"}
+
 class Ctl(BaseHTTPRequestHandler):
     def do_GET(self):
         from urllib.parse import urlparse, parse_qs
@@ -121,7 +123,13 @@ class Ctl(BaseHTTPRequestHandler):
             elif n in ("overheat", "lowoil", "stall", "nowater", "foulhx"): faults.add(n)
         with lock: snap = {"regs": {"rpm": regs[R_RPM], "oil_x10": regs[R_OILP], "coolant_x10": regs[R_COOL], "throttle_x10": regs[R_THR]}}
         body = json.dumps({"faults": sorted(faults), **snap}).encode()
-        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(body)
+        self.send_response(200); self.send_header("Content-Type", "application/json")
+        for k, v in CORS.items(): self.send_header(k, v)
+        self.end_headers(); self.wfile.write(body)
+    def do_OPTIONS(self):
+        self.send_response(204)
+        for k, v in CORS.items(): self.send_header(k, v)
+        self.end_headers()
     def log_message(self, *a): pass
 
 async def main():

@@ -15,6 +15,7 @@ espLadder editor  --HTTP-->  engine-twin host  --Modbus TCP-->  engine sim (Pyth
 - `sim/engine_sim.py` Python 3, standard library only. Modbus TCP server on port 5020 plus the engine physics.
 - `lib/modbus.manifest.json` espLadder library with `MB_READ`, `MB_WRITE`, `MB_OK`. Add it in the Libraries tab.
 - `demo/rpm_hold.ladder.json` demo program: holds RPM between 1150 and 1250 by pulsing the throttle actuator, and latches a shutdown on high coolant temp or low oil.
+- `web/site.html` orbitable 3D model of the well site (three.js, runs in any browser). Opens in demo mode with a built-in engine, and switches to the real sim when `sim/engine_sim.py` is running and the page is opened locally (`cd web && python3 -m http.server 8000`, then http://localhost:8000/site.html). Camera presets: `site.html#west`, `#north`, `#gear`, `#top`, `#iso`.
 - `vendor/` `ladder_vm.cpp/.h` copied from espLadder (MIT) and `httplib.h` (cpp-httplib, MIT).
 
 ## Run
@@ -36,6 +37,9 @@ In espLadder set the device address to `127.0.0.1:9092`, open `demo/rpm_hold.lad
 - Sim drives ladder inputs: pin 32 engine running, pin 33 high coolant temp (over 210 F), pin 34 low oil.
 - No fan. Coolant is cooled by a heat exchanger in the well water pipe, so heat rejection follows well water flow, not RPM.
 - Faults: `http://127.0.0.1:5021/fault?name=nowater|foulhx|lowoil|stall|clear`
+
+## 3D site model
+Built from the owner's photos and video. Engine faces north on a steel stand about 0.9 m high, Altronic CD200 and four gauges on the west face, tan heat exchanger tower with cap and pump housing at the north end, stainless air cleaner, 4 ft driveline south to a right angle gearbox on the well head, rusty flanged discharge pipe elbowing under the driveline and running north under the stand. Moving parts: driveline, gearbox cap, gauge needles, throttle actuator rod, water flow, exhaust. Placeholders: gauge labels, actuator, and all dimensions except those the owner gave. Replace dimensions with tape measures or a 3D scan when available.
 
 ## Status (first pass)
 - Tested on Linux only: the loop (ladder reads RPM over Modbus, opens and closes the throttle, settles in band) and loss of well water are verified.
