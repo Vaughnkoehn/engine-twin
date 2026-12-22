@@ -164,17 +164,21 @@ add(rig, box(0.78, 0.62, 1.55), mat.engine, 0, 1.28, -0.2);          // block
 add(rig, box(0.74, 0.34, 1.5), mat.engine, 0, 1.76, -0.2);           // head
 add(rig, box(0.6, 0.22, 1.35), mat.engineDark, 0, 0.99, -0.2);       // oil pan
 add(rig, box(0.7, 0.12, 1.5), mat.engine, 0, 1.99, -0.2);            // valve cover
-// manifold as in the photo: one cast piece on the west face, three downward legs (each serves a pair of cylinders; the other three are hidden behind it)
-{ const zs = [-0.72, -0.2, 0.32];
-  zcyl(rig, 0.065, 1.2, mat.engine, -0.45, 1.84, -0.8);                                              // top bar, continuous
-  for (const z of [-0.8, 0.4]) add(rig, new THREE.SphereGeometry(0.075, 14, 10), mat.engine, -0.45, 1.84, z);   // rounded end bosses
-  for (const z of zs) {
-    add(rig, cyl(0.07, 0.3, 16, 0.1), mat.engine, -0.45, 1.69, z);                                 // leg, flaring toward the top
-    add(rig, cyl(0.1, 0.05, 18), mat.engineDark, -0.44, 1.54, z).rotation.z = Math.PI / 2;           // foot flange on the block
-    add(rig, cyl(0.016, 0.03, 8), mat.steel, -0.47, 1.54, z).rotation.z = Math.PI / 2;               // bolt head
-    add(rig, box(0.09, 0.12, 0.22), mat.engine, -0.44, 1.78, z);                                     // web where the leg joins the bar
-  }
-  for (let i = 0; i < 2; i++) add(rig, box(0.07, 0.07, 0.3), mat.engine, -0.45, 1.78, (zs[i] + zs[i + 1]) / 2);   // thickened bar between legs
+// manifold traced from the owner's outlined photo: one cast piece, a thick top bar with rounded ends, three legs (feet flare outward), two round arches between them
+{ const zL = -0.73, zM = -0.22, zR = 0.31, hw = 0.055, top = 0.33, ac = 0.03, depth = 0.1;
+  const sh = new THREE.Shape();
+  sh.moveTo(zL - 0.11, 0); sh.lineTo(zL - 0.11, 0.05); sh.lineTo(zL - 0.07, 0.12); sh.lineTo(zL - 0.07, top - 0.07);
+  sh.quadraticCurveTo(zL - 0.07, top, zL, top); sh.lineTo(zR, top);
+  sh.quadraticCurveTo(zR + 0.07, top, zR + 0.07, top - 0.07); sh.lineTo(zR + 0.07, 0.12); sh.lineTo(zR + 0.11, 0.05); sh.lineTo(zR + 0.11, 0);
+  sh.lineTo(zR - hw, 0); sh.lineTo(zR - hw, ac);
+  sh.absarc((zR - hw + zM + hw) / 2, ac, (zR - hw - zM - hw) / 2, 0, Math.PI, false);
+  sh.lineTo(zM + hw, 0); sh.lineTo(zM - hw, 0); sh.lineTo(zM - hw, ac);
+  sh.absarc((zM - hw + zL + hw) / 2, ac, (zM - hw - zL - hw) / 2, 0, Math.PI, false);
+  sh.lineTo(zL + hw, 0); sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 20 });
+  g.rotateY(-Math.PI / 2);
+  add(rig, g, mat.engine, -0.37, 1.59, 0);
+  for (const [z, y] of [[zL - 0.02, 1.7], [zR + 0.02, 1.7], [zM, 1.66]]) add(rig, cyl(0.04, 0.025, 14), mat.engineDark, -0.495, y, z).rotation.z = Math.PI / 2;   // bolt bosses
 }
 add(rig, box(0.5, 0.06, 1.4), mat.black, 0, 2.08, -0.2);              // instrument rail
 for (let i = 0; i < 7; i++) add(rig, cyl(0.04, 0.07, 14), mat.black, -0.12, 2.15, -0.78 + i * 0.2);
