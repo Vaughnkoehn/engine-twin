@@ -164,21 +164,19 @@ add(rig, box(0.78, 0.62, 1.55), mat.engine, 0, 1.28, -0.2);          // block
 add(rig, box(0.74, 0.34, 1.5), mat.engine, 0, 1.76, -0.2);           // head
 add(rig, box(0.6, 0.22, 1.35), mat.engineDark, 0, 0.99, -0.2);       // oil pan
 add(rig, box(0.7, 0.12, 1.5), mat.engine, 0, 1.99, -0.2);            // valve cover
-// manifold traced from the owner's outlined photo: one cast piece, a thick top bar with rounded ends, three legs (feet flare outward), two round arches between them
-{ const zL = -0.73, zM = -0.22, zR = 0.31, hw = 0.055, top = 0.33, ac = 0.03, depth = 0.1;
-  const sh = new THREE.Shape();
-  sh.moveTo(zL - 0.11, 0); sh.lineTo(zL - 0.11, 0.05); sh.lineTo(zL - 0.07, 0.12); sh.lineTo(zL - 0.07, top - 0.07);
-  sh.quadraticCurveTo(zL - 0.07, top, zL, top); sh.lineTo(zR, top);
-  sh.quadraticCurveTo(zR + 0.07, top, zR + 0.07, top - 0.07); sh.lineTo(zR + 0.07, 0.12); sh.lineTo(zR + 0.11, 0.05); sh.lineTo(zR + 0.11, 0);
-  sh.lineTo(zR - hw, 0); sh.lineTo(zR - hw, ac);
-  sh.absarc((zR - hw + zM + hw) / 2, ac, (zR - hw - zM - hw) / 2, 0, Math.PI, false);
-  sh.lineTo(zM + hw, 0); sh.lineTo(zM - hw, 0); sh.lineTo(zM - hw, ac);
-  sh.absarc((zM - hw + zL + hw) / 2, ac, (zM - hw - zL - hw) / 2, 0, Math.PI, false);
-  sh.lineTo(zL + hw, 0); sh.closePath();
-  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 20 });
+// manifold traced point by point from the owner's red outline (crop pixels, 750 px per metre): thick top bar with a shallow dip,
+// fat curled end legs, a tapered middle leg that reaches lower, and two flat-topped gaps between them
+{ const px = [[180,358],[255,362],[266,330],[268,250],[275,222],[330,208],[400,215],[455,215],[510,228],[535,290],[565,350],[595,392],[640,372],[645,340],[630,290],[630,250],[660,222],[700,212],[745,225],[850,230],[940,238],[925,285],[922,320],[945,350],[975,372],[1050,358],[1055,330],[1050,270],[1030,210],[985,155],[925,115],[880,98],[700,95],[660,98],[640,114],[540,115],[522,98],[440,88],[290,80],[230,115],[185,160],[158,215],[150,270],[165,330]];
+  let pts = px.map(([x, y]) => [-0.81 + (x - 150) / 750, 1.93 - (y - 80) / 750]);                    // world (z, y)
+  for (let k = 0; k < 2; k++) { const o = []; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length];
+    o.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]); } pts = o; } // Chaikin: round the corners like a casting
+  const y0 = 1.4, sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y - y0)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 4 });
   g.rotateY(-Math.PI / 2);
-  add(rig, g, mat.engine, -0.37, 1.59, 0);
-  for (const [z, y] of [[zL - 0.02, 1.7], [zR + 0.02, 1.7], [zM, 1.66]]) add(rig, cyl(0.04, 0.025, 14), mat.engineDark, -0.495, y, z).rotation.z = Math.PI / 2;   // bolt bosses
+  add(rig, g, M(0x9d9275, 0.75, 0.15), -0.37, y0, 0);
+  const at = (x, y) => [-0.81 + (x - 150) / 750, 1.93 - (y - 80) / 750];
+  for (const [x, y, r] of [[215, 170, 0.03], [405, 185, 0.022], [745, 185, 0.022], [880, 155, 0.03]]) { const [z, yy] = at(x, y); add(rig, cyl(r, 0.012, 14), mat.engineDark, -0.545, yy, z).rotation.z = Math.PI / 2; }  // round bosses
+  for (const [x, y] of [[215, 355], [265, 265], [545, 265], [595, 365], [640, 265], [975, 360], [1025, 268]]) { const [z, yy] = at(x, y); add(rig, cyl(0.014, 0.014, 10), mat.steel, -0.545, yy, z).rotation.z = Math.PI / 2; } // bolt heads
 }
 add(rig, box(0.5, 0.06, 1.4), mat.black, 0, 2.08, -0.2);              // instrument rail
 for (let i = 0; i < 7; i++) add(rig, cyl(0.04, 0.07, 14), mat.black, -0.12, 2.15, -0.78 + i * 0.2);
