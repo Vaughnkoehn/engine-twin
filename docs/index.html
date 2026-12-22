@@ -181,9 +181,17 @@ for (let i = 0; i < 7; i++) add(rig, cyl(0.04, 0.07, 14), mat.black, -0.12, 2.15
 // air cleaner (stainless drum) and exhaust
 add(rig, cyl(0.24, 0.38, 40), mat.stainless, 0, 2.4, -0.45);
 const exh = new THREE.Group(); rig.add(exh);
-add(exh, cyl(0.07, 0.95, 16), mat.black, 0.3, 2.55, 0.05);
-add(exh, new THREE.SphereGeometry(0.085, 16, 12), mat.black, 0.3, 3.03, 0.05);
-zcyl(exh, 0.07, 1.6, mat.black, 0.3, 3.03, 0.05);
+{ const exM = M(0x3d2a20, 0.75, 0.5);
+  // east-side exhaust collector, riser at the middle, elbow, then the muffler runs east (from the photos)
+  zcyl(exh, 0.07, 1.2, exM, 0.47, 1.85, -0.8);
+  for (let i = 0; i < 6; i++) add(exh, cyl(0.045, 0.1, 12), exM, 0.41, 1.85, -0.2 + (i - 2.5) * 0.22).rotation.z = Math.PI / 2;
+  add(exh, cyl(0.06, 1.05, 16), exM, 0.47, 2.38, -0.2);                                     // riser
+  add(exh, new THREE.SphereGeometry(0.075, 16, 12), exM, 0.47, 2.9, -0.2);                   // elbow
+  { const n = add(exh, cyl(0.06, 0.2, 16), exM, 0.57, 2.9, -0.2); n.rotation.z = Math.PI / 2; }   // short neck
+  { const m = add(exh, cyl(0.115, 0.8, 28), exM, 1.05, 2.9, -0.2); m.rotation.z = Math.PI / 2; }  // muffler
+  { const c = add(exh, cyl(0.125, 0.03, 28), M(0xb9b4a3, 0.5, 0.4), 1.46, 2.9, -0.2); c.rotation.z = Math.PI / 2; } // pale end cap
+  add(exh, box(0.05, 0.05, 0.3), exM, 1.3, 2.78, -0.2);                                       // clamp where the post meets the muffler
+}
 // front (north) pulleys and belt guard, flywheel housing at the south end
 add(rig, cyl(0.17, 0.1, 24), mat.engineDark, 0, 1.28, -1.04).rotation.x = Math.PI / 2;
 add(rig, cyl(0.13, 0.08, 24), mat.engineDark, 0, 1.28, -1.12).rotation.x = Math.PI / 2;
@@ -219,7 +227,7 @@ add(rig, box(0.14, 0.15, 0.14), mat.rustLt, -0.5, 1.02, -0.1);                  
 add(rig, new THREE.SphereGeometry(0.05, 16, 12), M(0x7fae6a, 0.2, 0.1, { transparent: true, opacity: 0.85 }), -0.58, 1.02, -0.1);
 hose(rig, [[-0.47, 1.12, -0.62], [-0.6, 1.0, -0.45], [-0.6, 0.97, 0.05], [-0.5, 1.08, 0.3]], 0.026, mat.black); // lower hoses
 hose(rig, [[-0.47, 1.18, -0.9], [-0.64, 1.02, -0.6], [-0.64, 0.98, 0.2], [-0.5, 1.12, 0.55]], 0.034, mat.black);
-hose(rig, [[-0.05, 2.28, -0.65], [-0.12, 2.44, -0.95], [-0.14, 2.48, -1.3], [-0.1, 2.34, -1.58]], 0.04, mat.black);  // air hose to the tower
+hose(rig, [[-0.05, 2.28, -0.65], [-0.15, 2.45, -0.9], [-0.35, 2.4, -1.2], [-0.47, 2.3, -1.33]], 0.026, M(0xb8312a, 0.6, 0.1));  // red gas hose from the carburetor to the gas pipe on the tower
 add(rig, cyl(0.1, 0.16, 20), mat.engineDark, 0, 2.17, -0.45);                          // carburetor and gas valve under the air cleaner
 strut(rig, [-0.1, 2.17, -0.45], [-0.1, 2.17, -0.3], 0.01, mat.steel);
 hose(rig, [[-0.1, 2.17, -0.3], [-0.42, 2.03, -0.3], [-0.48, 1.6, -0.25], [-0.46, 1.22, -0.12]], 0.01, mat.steel);        // throttle cable run
@@ -252,15 +260,31 @@ add(act, box(0.05, 0.05, 0.03), mat.stainless, 0, 0, 0.45);
 // engine vibration group moves the whole rig a hair
 // ---------- heat exchanger tower and pump housing (north end) ----------
 const hx = new THREE.Group(); hx.position.set(-0.05, 0, -1.62); scene.add(hx);
-add(hx, box(0.16, 1.55, 0.5), mat.tan, -0.08, 1.68, 0); add(hx, box(0.16, 1.25, 0.5), mat.tan, 0.1, 1.53, 0);
+for (const x of [-0.22, 0.22]) for (const z of [-0.36, 0.36]) add(hx, box(0.09, 1.4, 0.09), mat.tan, x, 1.6, z);     // frame legs
+for (const x of [-0.22, 0.22]) { strut(hx, [x, 0.95, -0.36], [x, 2.3, 0.36], 0.018, mat.tan); strut(hx, [x, 0.95, 0.36], [x, 2.3, -0.36], 0.018, mat.tan); } // X bracing both faces
+add(hx, box(0.5, 0.4, 0.85), mat.tan, 0, 2.5, 0);                                              // tank on top
+add(hx, box(0.012, 0.15, 0.62), M(0x6b3a22, 0.95, 0.1), -0.256, 2.52, 0);                      // rusty plate on the west face
+add(hx, cyl(0.02, 0.14, 10), mat.stainless, 0.12, 2.77, 0.25);                                 // vent
 add(hx, cyl(0.025, 1.45, 10), mat.black, -0.2, 1.62, 0.27);
 add(hx, box(0.4, 0.06, 0.58), mat.engineDark, 0, 0.9, 0);
-const cap = add(hx, cyl(0.06, 0.1, 20), M(0x8a6a38, 0.5, 0.7, { emissive: 0x000000 }), 0.0, 2.5, -0.05);
+const cap = add(hx, cyl(0.06, 0.1, 20), M(0x8a6a38, 0.5, 0.7, { emissive: 0x000000 }), 0.0, 2.74, -0.05);
 const pumpHousing = add(hx, cyl(0.2, 0.16, 8), mat.blue, -0.24, 1.75, 0); pumpHousing.rotation.z = Math.PI / 2; pumpHousing.material = M(0x6f8796, 0.6, 0.3);
 add(hx, cyl(0.06, 0.2, 16), M(0x6f8796, 0.6, 0.3), -0.34, 1.75, 0.1).rotation.z = Math.PI / 2;
 add(hx, box(0.04, 0.5, 0.04), mat.stainless, 0.2, 2.2, 0.28); add(hx, box(0.04, 0.04, 0.5), mat.stainless, 0.2, 2.45, 0.05);
 { const p = add(hx, cyl(0.03, 0.75, 12), mat.stainless, -0.38, 1.3, 0); } // return line down the west face
-const drum = add(scene, cyl(0.42, 0.9, 32), mat.black, 0.7, 1.35, -1.75); drum.rotation.z = Math.PI / 2;
+{ const tube = M(0xd9d3bd, 0.5, 0.3);
+  const drum = add(scene, cyl(0.285, 0.88, 36), M(0x1f2020, 0.55, 0.45), 0.62, 1.3, -1.8); drum.rotation.z = Math.PI / 2;       // 55 gal drum on its side, axis east-west
+  for (const x of [0.34, 0.5, 0.74, 0.9]) add(scene, new THREE.TorusGeometry(0.287, 0.012, 8, 40), mat.black, x, 1.3, -1.8).rotation.y = Math.PI / 2;
+  for (const x of [0.35, 0.89]) {                                                                                               // goalpost tube stand
+    for (const z of [-2.0, -1.6]) strut(scene, [x, 0.08, z], [x, 1.0, z], 0.02, tube);
+    strut(scene, [x, 1.0, -2.0], [x, 1.0, -1.6], 0.02, tube); }
+  strut(scene, [0.35, 0.55, -2.0], [0.89, 0.55, -2.0], 0.015, tube); strut(scene, [0.35, 0.55, -1.6], [0.89, 0.55, -1.6], 0.015, tube);
+  hose(scene, [[0.18, 1.36, -1.8], [0.02, 1.4, -1.9], [-0.02, 1.9, -2.0], [0.17, 2.3, -1.95]], 0.02, mat.black); }               // hose from the drum end up to the tower
+// gas supply pipe on the tower's west corner with a regulator, feeds the red hose to the carburetor
+strut(scene, [-0.47, 0.08, -1.3], [-0.47, 2.3, -1.3], 0.02, M(0x6a4a30, 0.8, 0.4));
+{ const r = add(scene, cyl(0.07, 0.09, 20), M(0x7f93a3, 0.5, 0.5), -0.47, 1.45, -1.3); r.rotation.z = Math.PI / 2; add(scene, new THREE.SphereGeometry(0.03, 10, 8), mat.stainless, -0.47, 2.3, -1.3); }
+// support post under the muffler end
+strut(scene, [1.3, 0.08, -0.2], [1.3, 2.8, -0.2], 0.03, M(0x4a2f22, 0.9, 0.3));
 // water line from the tower down to the discharge pipe
 add(scene, cyl(0.035, 0.7, 12), mat.black, -0.4, 0.58, -1.55);
 add(scene, cyl(0.035, 0.7, 12), mat.black, -0.38, 0.58, -1.9);
@@ -292,8 +316,9 @@ add(head, new THREE.TorusGeometry(0.05, 0.015, 8, 16), mat.steel, 0, 2.32, 0);
 
 // oil dripper: a 55 gallon drum (0.57 m across, 0.88 m long) lying on its side in a cradle behind the gearhead (east side)
 { const b = new THREE.Group(); b.position.set(0.85, 0, 2.95); scene.add(b);
-  for (const [x, z] of [[-0.22, -0.4], [0.22, -0.4], [-0.22, 0.4], [0.22, 0.4]]) add(b, box(0.04, 1.25, 0.04), mat.stand, x, 0.63, z);
-  add(b, box(0.5, 0.04, 0.9), mat.stand, 0, 1.25, 0); add(b, box(0.44, 0.04, 0.04), mat.stand, 0, 0.6, 0.4); add(b, box(0.44, 0.04, 0.04), mat.stand, 0, 0.6, -0.4);
+  { const tube = M(0xd9d3bd, 0.5, 0.3);                                                      // white tube saddle with X legs at each end, as in the photos
+    for (const x of [-0.2, 0.2]) strut(b, [x, 1.24, -0.5], [x, 1.24, 0.5], 0.02, tube);
+    for (const z of [-0.42, 0.42]) { strut(b, [-0.3, 0.08, z], [0.2, 1.24, z], 0.02, tube); strut(b, [0.3, 0.08, z], [-0.2, 1.24, z], 0.02, tube); strut(b, [-0.2, 1.24, z], [0.2, 1.24, z], 0.02, tube); } }
   const drumMat = M(0x232424, 0.55, 0.45);
   const d = add(b, cyl(0.285, 0.88, 36), drumMat, 0, 1.55, 0); d.rotation.x = Math.PI / 2;          // lying along north-south
   for (const z of [-0.42, -0.14, 0.14, 0.42]) { const r = add(b, new THREE.TorusGeometry(0.287, 0.012, 8, 40), mat.black, 0, 1.55, z); }  // rolling hoops
@@ -405,9 +430,9 @@ function frame(now) {
   act.children[1].position.z = 0.3 + S.thr / 100 * 0.12; act.children[2].position.z = 0.45 + S.thr / 100 * 0.12;
   cap.material.emissive.setRGB(S.cool > 210 ? 0.8 : 0, 0, 0);
   flow.forEach((m) => { m.userData.t = (m.userData.t + dt * 0.06 * k * (S.water ? 1 : 0)) % 1; m.visible = S.water && k > 0.05; m.position.copy(flowPath.getPoint(m.userData.t)); m.position.x += 0.04 * Math.sin(m.userData.t * 90); });
-  const tip = new THREE.Vector3(0.3, 3.03, 1.65);
+  const tip = new THREE.Vector3(1.5, 2.9, -0.2);
   puffs.forEach((s) => { s.userData.t = (s.userData.t + dt * (0.35 + k * 0.6)) % 1; const t = s.userData.t;
-    s.position.set(tip.x + t * 0.3, tip.y + t * 1.4, tip.z + t * 0.1); s.scale.setScalar(0.15 + t * 0.7); s.material.opacity = k > 0.05 ? (1 - t) * 0.28 : 0; });
+    s.position.set(tip.x + t * 0.5, tip.y + t * 1.3, tip.z + t * 0.05); s.scale.setScalar(0.15 + t * 0.7); s.material.opacity = k > 0.05 ? (1 - t) * 0.28 : 0; });
   if (tween) { const u = Math.min(1, (now - tween.t0) / 900), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
     camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0v, tween.t1, e); if (u >= 1) tween = null; }
   controls.update(); renderer.render(scene, camera);
