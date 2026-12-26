@@ -24,7 +24,7 @@
   <div class="g"><button id="edStep">step 1 mm</button><button id="edRes">reset part</button><button id="edResAll">reset all</button></div>
   <button id="edCopy" style="width:100%">Copy changes</button><textarea id="edOut" readonly placeholder="Moved parts will be listed here"></textarea></div>
 <div class="bar" id="bar">
-  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button>
+  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -309,11 +309,32 @@ add(engine, box(0.1, 0.5, 0.18), mat.paintLt, -0.33, 0.364, 0.68);              
 add(engine, box(0.01, 0.2, 0.1), M(0x2a2a28, 0.9, 0.2), -0.385, 0.44, 0.68);             // its pocket
 cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                                         // output stub
 
+// ---------- driveline (4 ft) and right angle gearhead: FIRST PASS from the site model's layout, to be refined from the owner's photos ----------
+{ const dx = -0.12, dy = 0.364, gd = grp('Driveline'), rustLt = M(0x93593a, 0.95, 0.2), blue = M(0x2f5f8f, 0.7, 0.2);
+  const joint = (zy, zf) => { cz(gd, 0.075, 0.03, mat.steel, dx, dy, zf);                                          // companion flange
+    add(gd, box(0.14, 0.14, 0.06), mat.rust, dx, dy, zy);                                                         // yoke
+    cx(gd, 0.012, 0.15, mat.steel, dx, dy, zy + (zy < 1.6 ? 0.055 : -0.055));                                      // U-joint cross, horizontal pin
+    add(gd, cyl(0.012, 0.15, 10), mat.steel, dx, dy, zy + (zy < 1.6 ? 0.055 : -0.055)); };                         // and vertical pin
+  joint(1.09, 1.045); joint(2.19, 2.235);
+  cz(gd, 0.045, 0.9, mat.steel, dx, dy, 1.64);                                                                      // shaft tube (yoke to yoke about 1.2 m overall)
+  add(gd, box(0.018, 0.14, 0.15), rustLt, dx, dy, 1.64);                                                            // marker band
+  const gb = grp('Gearbox'), gx = dx, gz = 2.84, g0 = -0.55;                                                         // base on the ground
+  cz(gb, 0.13, 0.12, mat.red, dx, dy, 2.31);                                                                        // input hub
+  cz(gb, 0.2, 0.34, mat.grey, dx, dy, gz - 0.34);                                                                   // input housing
+  add(gb, cyl(0.6, 0.12, 36), blue, gx, g0 + 0.06, gz);                                                             // base plate
+  add(gb, cyl(0.44, 0.45, 36, 0.52), blue, gx, g0 + 0.34, gz);                                                       // flared lower body
+  add(gb, cyl(0.38, 1.1, 40, 0.38), mat.grey, gx, g0 + 1.12, gz);                                                    // main body
+  add(gb, cyl(0.37, 0.34, 40), mat.grey, gx, g0 + 1.85, gz);                                                         // upper drum
+  add(gb, cyl(0.355, 0.1, 40), mat.steel, gx, g0 + 1.67, gz);                                                        // toothed collar between body and drum
+  for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; const t = add(gb, box(0.05, 0.1, 0.035), mat.steel, gx + Math.cos(a) * 0.37, g0 + 1.67, gz + Math.sin(a) * 0.37); t.rotation.y = -a; }
+  add(gb, cyl(0.45, 0.1, 40), mat.red, gx, g0 + 2.05, gz); add(gb, cyl(0.3, 0.12, 40), mat.red, gx, g0 + 2.16, gz);   // maroon cap
+}
+
 // ---------- gauge movement, views, loop ----------
 let rpm = 1250;
 function needle() { const f = [45 / 80, 190 / 250, 13.8 / 16, rpm / 2000]; gauges.forEach((g, i) => { g.pivot.rotation.z = 2.36 - f[i] * 4.72; }); }
 needle();
-const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]] };
+const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]] };
 const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
 const shot = Q.get('shot');                                            // ?shot=west or east: orthographic, pixel for pixel with the photos
 let camera = persp, controls = null;
