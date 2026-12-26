@@ -100,7 +100,7 @@ const Wz = (u) => (u - 753.5) / 500, Wy = (v) => (1058 - v) / 500;   // west pho
     for (const dz of [-0.03, 0.03]) cx(gb, 0.011, 0.03, mat.zinc, x + dir * 0.012, by, z + dz); };                          // bolt heads on the engine side
   for (const [x, dir] of [[-0.4145, 1], [0.1745, -1]]) riser(x, 0.715, 0.364 + 0.05, 0.364, dir);                           // dir: +1 bar is west of the engine
   for (const [x, dir] of [[-0.292, 1], [0.078, -1]]) riser(x, -0.50, 0.30, 0.26, dir);
-  cz(gs, 0.165, 2.43, M(0x4b3a30, 0.95, 0.2), xc, -0.214, -0.155);                   // big rusty pipe under the deck (0.33 m dia, z -1.37 to 1.06, runs past both ends of the photo)
+  cz(gs, 0.165, 2.43, M(0x4b3a30, 0.95, 0.2), xc, -0.325, -0.155);                   // big rusty pipe under the deck (0.33 m dia, z -1.37 to 1.06, runs past both ends of the photo)
   for (const x of [xc - xw / 2 + 0.04, xc + xw / 2 - 0.04]) {
     add(gs, box(0.08, 0.50, 0.08), mat.rust, x, -0.29, 0.75);                         // rusty square leg at the south end (z 0.75)
     add(gs, box(0.08, 0.50, 0.08), mat.rust, x, -0.29, -0.95); }                       // and at the north end (z -0.95)                     // white tower column at the north end (z -1.10)
@@ -331,11 +331,10 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; add(gb, cyl(0.016, 0.014, 6), mat.steel, gx + Math.cos(a) * 0.262, g0 + 0.072, gz + Math.sin(a) * 0.262); }   // base bolt heads
   for (const [bx, by] of [[0.0, 0.3], [0.0, 0.1]]) { const b2 = add(gb, cyl(0.016, 0.02, 6), mat.steel, gx + 0.235, g0 + by + 0.05, gz + 0.02 + bx); b2.rotation.z = Math.PI / 2; }   // two side bolts, east face
   // GEARHEAD FRAME from the owner's red outline (Dec 26): about 0.57 wide x 0.47 tall (same guessed 340 px/m scale), top at the base bottom (y -0.08), bottom on the ground (y -0.55, matches).
-  // Upper 0.22 m is a row of posts, lower 0.21 m a solid pedestal block on a small foot. East-west depth is assumed (photo is from the west).
+  // (old note, now replaced by 3 legs on a base plate) East-west depth is assumed (photo is from the west).
   { const fr = grp('Gearbox frame'), dk = M(0x76848a, 0.9, 0.15), pm = M(0x6a7277, 0.9, 0.25), fz = gz - 0.04;
-    add(fr, box(0.62, 0.04, 0.64), dk, gx, -0.53, fz);                                       // foot
-    add(fr, box(0.55, 0.21, 0.57), dk, gx, -0.405, fz);                                      // pedestal block
-    const yf = -0.105, yb = -0.30;                                                                      // underside of the round flange, top of the pedestal
+    add(fr, cyl(0.31, 0.0254, 56), dk, gx, -0.55 + 0.0127, gz);                                 // BASE: 1 in plate on the ground under the gearbox, the legs stand on it (owner)
+    const yf = -0.105, yb = -0.5246;                                                                      // underside of the round flange, top of the pedestal
     add(fr, cyl(0.29, 0.025, 56), dk, gx, yf + 0.0125, gz);                                              // round flange plate, same r 0.29 as the gearhead base
     // THREE legs (owner, Dec 26): all the same, about 3 in (0.075) wide flat plates with the face toward the centre, at the west, east and south; none on the north (pipe) side
     for (const [lx, lz, rot] of [[-0.23, 0, Math.PI / 2], [0.23, 0, Math.PI / 2], [0, 0.23, 0]]) add(fr, box(0.075, yf - yb, 0.03), pm, gx + lx, (yf + yb) / 2, gz + lz).rotation.y = rot;
@@ -343,7 +342,7 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
   // WELL PIPE (owner: "run the pipe in and elbow it down the center with a drive line down the center"): the big pipe from under the stand runs on south to the gearhead centre,
   // elbows down through the frame, and the vertical pump drive line runs down the same centre. Pipe size and height are the stand pipe's (r 0.165, y -0.214).
   { const wp = grp('Well pipe'), pipeM = M(0x4b3a30, 0.95, 0.2), py = -0.214;
-    const y1 = -0.214, y2 = -0.214, z1 = 1.06, dz = gz - z1, dy = y2 - y1, L = Math.hypot(dz, dy), th = Math.atan2(dz, dy);   // level run (owner: the pipe goes straight)
+    const y1 = -0.325, y2 = -0.325, z1 = 1.06, dz = gz - z1, dy = y2 - y1, L = Math.hypot(dz, dy), th = Math.atan2(dz, dy);   // level run (owner: the pipe goes straight)
     const tilt = (m) => { m.rotation.x = th; return m; };
     tilt(add(wp, cyl(0.165, L, 32), pipeM, gx, (y1 + y2) / 2, (z1 + gz) / 2));                         // horizontal run, z 1.06 to the gearhead axis (slight slope)
     add(wp, new THREE.SphereGeometry(0.165, 32, 20), pipeM, gx, y2, gz);                                // elbow
