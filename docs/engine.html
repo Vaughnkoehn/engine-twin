@@ -172,8 +172,8 @@ roundFlange(fl0, fl1);
 add(gac, cyl(0.06, 1.29 - fl1, 28), mat.dark, ax, (fl1 + 1.29) / 2, -0.17);         // upper round body into the air cleaner (can bottom 1.23)
 // throttle lever (owner): centred between the two flanges and on the round, a rod sticks about 1/2 in out the west side, the lever stands up about 2 in,
 // and the cable runs straight from the lever top to the throttle cable handle (the cable is about 3/4 of the way up the coils)
-{ const yL = (fb1 + fl0) / 2, xr = ax - 0.06 - 0.0127, yTopL = yL + 0.0508, yCab = 1.1915, gl = grp('Throttle lever'), gcb = grp('Throttle cable');
-  cx(gl, 0.004, 0.02, mat.steel, ax - 0.06 - 0.0027, yL, -0.17);                                // rod through the body, 1/2 in out the west side
+{ const yL = (fb1 + fl0) / 2, xr = -0.36, yTopL = yL + 0.0508, yCab = 1.1915, gl = grp('Throttle lever'), gcb = grp('Throttle cable');
+  cx(gl, 0.004, 0.067, mat.steel, -0.3335, yL, -0.17);                                          // rod through the body, long enough to carry the lever clear of the flanges (flange edge x -0.35)
   add(gl, box(0.004, 0.0588, 0.014), mat.steel, xr - 0.002, (yL - 0.008 + yTopL) / 2, -0.17);   // lever, about 2 in tall above the rod
   cx(gl, 0.007, 0.004, mat.steel, xr - 0.0045, yL, -0.17);                                       // nut on the rod end
   cx(gl, 0.003, 0.014, mat.steel, xr - 0.008, yTopL - 0.004, -0.17);                           // pin at the far (top) end of the lever, where the cable attaches
