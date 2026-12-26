@@ -375,13 +375,14 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
   const bz = dzc + Ln / 2 + 0.012;                                                                       // south end: two bungs (low one feeds the dripper line)
   cz(od, 0.03, 0.025, mat.steel, dxm, dyc + 0.2, bz);                                                       // high bung plug
   // white tube stand: two cradles of four legs with rails under the drum and X braces
+  let tg = od;
   const tube = (x1, y1, z1, x2, y2, z2) => { const a = new THREE.Vector3(x1, y1, z1), b = new THREE.Vector3(x2, y2, z2), L = a.distanceTo(b);
-    const m = add(od, cyl(0.018, L, 10), white, (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); };
-  const yt = dyc - R - 0.02, yg = -0.55, xe = dxm + 0.2, xw = dxm - 0.2, zn = dzc - 0.3, zs = dzc + 0.3;
-  for (const x of [xw, xe]) for (const z of [zn, zs]) tube(x, yg, z, x, yt, z);                         // legs
-  for (const x of [xw, xe]) tube(x, yt, zn, x, yt, zs);                                                  // long rails under the drum
-  for (const z of [zn, zs]) tube(xw, yt, z, xe, yt, z);                                                  // cross rails
-  for (const x of [xw, xe]) { tube(x, yg + 0.1, zn, x, yt - 0.1, zs); tube(x, yg + 0.1, zs, x, yt - 0.1, zn); }   // X braces
+    const m = add(tg, cyl(0.018, L, 10), white, (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); };
+  // stand from the owner's photo: two X FRAMES of pipe (one near each end of the drum). Each X is two pipes that cross under the drum; the upper arms cradle the drum, the lower arms spread to the ground.
+  const yg = -0.55, zn = dzc - 0.3, zs = dzc + 0.3, ycx = 0.28, ytop = 0.60, dxTop = 0.21, dxGnd = dxTop * (ycx - yg) / (ytop - ycx);   // slope about 0.66 across, crossing 0.25 m under the drum
+  for (const z of [zn, zs]) for (const sx of [-1, 1]) tube(dxm - sx * dxGnd, yg, z, dxm + sx * dxTop, ytop, z);   // the two crossing pipes
+  for (const sx of [-1, 1]) tube(dxm + sx * dxTop, ytop, zn, dxm + sx * dxTop, ytop, zs);               // long rails along the drum tying the frames at the cradle
+  tube(dxm, ycx, zn, dxm, ycx, zs);                                                                      // tie between the two crossings
   // DRIP OILER (owner's picture): brass needle valve oiler threaded into the LOW bung like a T: threaded stub into the bung, hex, body with a side outlet pointing down, lock nut, stem and knurled knob out the south end
   { const oy = dyc - 0.2, z0 = bz + 0.004, hexM = M(0xc9a43f, 0.35, 0.85), knobM = M(0xd8b246, 0.5, 0.7);
     cz(od, 0.007, 0.024, brass, dxm, oy, z0 + 0.01);                                                      // threaded stub into the bung
@@ -394,6 +395,21 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
     cx(od, 0.013, 0.035, brass, gx2 + 0.012, ty, tz);                                                      // inlet nipple
     const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(dxm, oy - 0.05, z0 + 0.062), new THREE.Vector3(dxm, oy - 0.2, z0 + 0.12), new THREE.Vector3(dxm - 0.06, 0.2, 2.65), new THREE.Vector3(0.24, ty + 0.03, 2.8), new THREE.Vector3(gx2 + 0.03, ty, tz)]);
     add(od, new THREE.TubeGeometry(curve, 48, 0.0105, 8), hoseM); }
+  // ENGINE OIL SUPPLY (owner, Dec 26): the same black drum on the same pipe X frames, WEST of the engine with its axis east-west, free flow (gravity) from the low bung on the engine-facing end to the red oil box (topper) that keeps the pan filled. Placement is a guess.
+  { const os = grp('Oil supply drum'); tg = os;
+    const xc = -1.18, zc = -0.19, ycd = 0.64, blk = pink, blkD = pinkD;
+    cx(os, R, Ln, blk, xc, ycd, zc);                                                                   // drum, axis east-west
+    for (const dx2 of [-0.4, -0.13, 0.13, 0.4]) cx(os, R + 0.008, 0.03, blkD, xc + dx2, ycd, zc);       // hoops
+    for (const e of [-1, 1]) cx(os, R - 0.01, 0.012, blkD, xc + e * (Ln / 2 + 0.003), ycd, zc);        // end rims
+    const ex = xc + Ln / 2 + 0.012;                                                                      // east end faces the engine: two bungs
+    cx(os, 0.03, 0.025, mat.steel, ex, ycd + 0.2, zc); cx(os, 0.022, 0.03, brass, ex, ycd - 0.2, zc);
+    const ytop2 = ycd - 0.22, ycx2 = ytop2 - 0.32, dgd = 0.21 * (ycx2 + 0.55) / (ytop2 - ycx2);        // same X geometry, drum bottom at ycd - R
+    for (const x of [xc - 0.3, xc + 0.3]) for (const sx of [-1, 1]) tube(x, -0.55, zc - sx * dgd, x, ytop2, zc + sx * 0.21);
+    for (const sx of [-1, 1]) tube(xc - 0.3, ytop2, zc + sx * 0.21, xc + 0.3, ytop2, zc + sx * 0.21);   // rails along the drum
+    tube(xc - 0.3, ycx2, zc, xc + 0.3, ycx2, zc);
+    const rb = [-0.31, 0.09, -0.19];                                                                     // the red box on the engine (oil filter housing, west low)
+    add(os, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(ex + 0.02, ycd - 0.2, zc), new THREE.Vector3(ex + 0.1, ycd - 0.3, zc), new THREE.Vector3(-0.62, 0.3, zc), new THREE.Vector3(rb[0] - 0.12, rb[1] + 0.12, zc), new THREE.Vector3(rb[0] - 0.062, rb[1] + 0.1, zc)]), 40, 0.012, 8), hoseM);   // free-flow line down to the red box
+    tg = od; }
 }
 
 // ---------- gauge movement, views, loop ----------
