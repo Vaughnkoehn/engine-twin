@@ -234,11 +234,22 @@ add(gac, cyl(0.06, 1.29 - fl1, 28), mat.dark, ax, (fl1 + 1.29) / 2, -0.17);     
     strut(gcb, C.toArray(), C.clone().addScaledVector(D, 0.012).toArray(), 0.0062, mat.steel); } }   // end ferrule where the sheath stops
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
-{ // exhaust header (owner's red outline on an east photo, scale 1051 px/m from the three port gasket pairs 0.33 m apart; z = (750 - u)/1051, port row y 0.86 at py 670)
-  const poly = [[0.4776,0.8657],[0.4767,0.8496],[0.4643,0.8238],[0.4529,0.8181],[0.4129,0.8115],[0.4093,0.8178],[0.3644,0.8495],[0.3597,0.8581],[0.3624,0.8745],[0.3592,0.8865],[0.279,0.8996],[0.2752,0.8952],[0.2816,0.8866],[0.2816,0.8648],[0.2731,0.8372],[0.2607,0.8238],[0.2464,0.8153],[0.2331,0.8105],[0.2198,0.8105],[0.2017,0.8219],[0.1732,0.8486],[0.1684,0.8571],[0.1716,0.881],[0.1597,0.8894],[0.1469,0.8903],[0.1404,0.8855],[0.1427,0.8676],[0.1275,0.8248],[0.1047,0.8134],[0.079,0.8134],[0.059,0.8181],[0.0457,0.8296],[0.0276,0.861],[0.0286,0.8807],[-0.0182,0.9282],[-0.0624,0.8895],[-0.0626,0.8805],[-0.0561,0.8648],[-0.058,0.842],[-0.0696,0.8276],[-0.0913,0.8181],[-0.1323,0.8124],[-0.1473,0.8181],[-0.2588,0.8143],[-0.2835,0.8343],[-0.3025,0.8656],[-0.2991,0.8854],[-0.3081,0.8977],[-0.317,0.9008],[-0.3378,0.8962],[-0.3663,0.8962],[-0.3787,0.8904],[-0.3787,0.8629],[-0.3853,0.8419],[-0.4148,0.8219],[-0.4405,0.8143],[-0.4529,0.8238],[-0.4548,0.9095],[-0.4139,0.9342],[-0.3863,0.9447],[-0.2911,0.9637],[-0.2083,0.9685],[0.1293,0.9685],[0.1404,0.9656],[0.2199,0.9656],[0.3311,0.9571],[0.3816,0.9437],[0.4082,0.9304],[0.4262,0.9097],[0.4473,0.897]];   // (z, y)
-  sideCast(poly, 0.8, -0.03, 0.14, 1, mat.exh, 1, 0.008);
+{ // exhaust header built as PIPES (owner: "a little more pipey"), after the 3-piece NT855 header picture: two end pieces and a centre Y piece,
+  // each port has a square flange on the head, a short elbow up to a round runner pipe along z; the centre piece joins into one outlet going to the riser.
+  const gh = grp('Exhaust header'), hm = mat.exh, fl = M(0x4a3a30, 0.8, 0.35), rx = 0.075, ry = 0.93, pr = 0.04, sr = 0.034;
+  const portZ = [-0.4125, -0.2475, -0.0825, 0.0825, 0.2475, 0.4125];
+  for (const z of portZ) {
+    add(gh, box(0.012, 0.085, 0.085), fl, -0.024, 0.86, z);                                                         // square port flange on the head
+    for (const [dy, dz] of [[-0.03, -0.03], [-0.03, 0.03], [0.03, -0.03], [0.03, 0.03]]) cx(gh, 0.007, 0.008, mat.zinc, -0.016, 0.86 + dy, z + dz);   // flange bolt heads
+    add(gh, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.018, 0.86, z], [0.03, 0.86, z], [0.062, 0.88, z], [rx, 0.915, z], [rx, ry, z]].map((q) => new THREE.Vector3(...q))), 20, sr, 12, false), hm);  // elbow up to the runner
+  }
+  cz(gh, pr, 0.825, hm, rx, ry, 0);                                                                                // runner pipe along the engine, z -0.4125 to 0.4125
+  for (const z of [-0.4125, 0.4125]) add(gh, new THREE.SphereGeometry(pr, 18, 14), hm, rx, ry, z);                   // closed curled ends
+  for (const z of [-0.12, 0.12]) cz(gh, pr + 0.007, 0.018, mat.steel, rx, ry, z);                                    // clamp bands where the three pieces join
+  add(gh, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[rx, ry, 0], [0.11, ry + 0.005, -0.012], [0.17, 0.945, -0.025], [0.24, 0.95, -0.03]].map((q) => new THREE.Vector3(...q))), 24, 0.048, 14, false), hm);   // centre outlet to the riser
+  cx(gh, 0.056, 0.016, mat.steel, 0.2, 0.948, -0.03);                                                              // clamp on the outlet
 }
-cx(engine, 0.065, 0.12, mat.exh, 0.17, 0.88, -0.03);
+
 const gr = grp('Exhaust riser');
 add(gr, cyl(0.062, 0.84, 18), mat.exh, 0.23, 1.3, -0.03);                          // riser
 add(gr, new THREE.SphereGeometry(0.075, 18, 14), mat.exh, 0.23, 1.74, -0.03);     // elbow
