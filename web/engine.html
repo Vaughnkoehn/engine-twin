@@ -397,19 +397,20 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
     add(od, new THREE.TubeGeometry(curve, 48, 0.0105, 8), hoseM); }
   // ENGINE OIL SUPPLY (owner, Dec 26): the same black drum on the same pipe X frames, WEST of the engine with its axis east-west, free flow (gravity) from the low bung on the engine-facing end to the red oil box (topper) that keeps the pan filled. Placement is a guess.
   { const os = grp('Oil supply drum'); tg = os;
-    const xc = -1.18, zc = -0.19, ycd = 0.64, blk = pink, blkD = pinkD;
+    const xc = 1.2, zc = 0.55, ycd = 0.64, blk = pink, blkD = pinkD;
     cx(os, R, Ln, blk, xc, ycd, zc);                                                                   // drum, axis east-west
     for (const dx2 of [-0.4, -0.13, 0.13, 0.4]) cx(os, R + 0.008, 0.03, blkD, xc + dx2, ycd, zc);       // hoops
     for (const e of [-1, 1]) cx(os, R - 0.01, 0.012, blkD, xc + e * (Ln / 2 + 0.003), ycd, zc);        // end rims
-    const ex = xc + Ln / 2 + 0.012;                                                                      // east end faces the engine: two bungs
+    const ex = xc - Ln / 2 - 0.012;                                                                      // WEST end faces the engine: two bungs
     cx(os, 0.03, 0.025, mat.steel, ex, ycd + 0.2, zc); cx(os, 0.022, 0.03, brass, ex, ycd - 0.2, zc);
     const ytop2 = ycd - 0.22, ycx2 = ytop2 - 0.32, dgd = 0.21 * (ycx2 + 0.55) / (ytop2 - ycx2);        // same X geometry, drum bottom at ycd - R
     for (const x of [xc - 0.3, xc + 0.3]) for (const sx of [-1, 1]) tube(x, -0.55, zc - sx * dgd, x, ytop2, zc + sx * 0.21);
     for (const sx of [-1, 1]) tube(xc - 0.3, ytop2, zc + sx * 0.21, xc + 0.3, ytop2, zc + sx * 0.21);   // rails along the drum
     tube(xc - 0.3, ycx2, zc, xc + 0.3, ycx2, zc);
     const rb = [-0.31, 0.09, -0.19];                                                                     // the red box on the engine (oil filter housing, west low)
-    add(os, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(ex + 0.02, ycd - 0.2, zc), new THREE.Vector3(ex + 0.1, ycd - 0.3, zc), new THREE.Vector3(-0.62, 0.3, zc), new THREE.Vector3(rb[0] - 0.12, rb[1] + 0.12, zc), new THREE.Vector3(rb[0] - 0.062, rb[1] + 0.1, zc)]), 40, 0.012, 8), hoseM);   // free-flow line down to the red box
-    tg = od; }
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);                                                    // owner's red line: the hose leaves the low bung, drops, and runs UNDER the engine (between the frame and the pan) to the red box, entering it from below
+    add(os, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(ex - 0.02, ycd - 0.2, zc), V(ex - 0.12, ycd - 0.3, zc - 0.03), V(0.55, 0.15, 0.48), V(0.34, -0.1, 0.3), V(0.1, -0.1, 0.0), V(-0.2, -0.1, rb[2]), V(rb[0], -0.07, rb[2]), V(rb[0], rb[1] - 0.1 + 0.015, rb[2])]), 80, 0.012, 8), hoseM); }
+
 }
 
 // ---------- gauge movement, views, loop ----------
