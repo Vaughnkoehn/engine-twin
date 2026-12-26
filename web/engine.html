@@ -337,11 +337,8 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
     add(fr, box(0.55, 0.21, 0.57), dk, gx, -0.405, fz);                                      // pedestal block
     const yf = -0.105, yb = -0.30;                                                                      // underside of the round flange, top of the pedestal
     add(fr, cyl(0.29, 0.025, 56), dk, gx, yf + 0.0125, gz);                                              // round flange plate, same r 0.29 as the gearhead base
-    const chord = (zo, r) => 2 * Math.sqrt(r * r - zo * zo);
-    for (const [zo, bot] of [[-0.19, -0.18], [-0.06, yb], [0.07, yb]]) add(fr, box(chord(zo, 0.265), yf - bot, 0.05), pm, gx, (yf + bot) / 2, gz + zo);   // flat legs 2 in thick (slim from the west, wide from the south); front one only down to the pipe
-    { const sh = new THREE.Shape(), a0 = -Math.PI / 2 - 0.9, a1 = -Math.PI / 2 + 0.9;                      // back (south) leg: wide curved plate following the gearhead base
-      sh.absarc(0, 0, 0.265, a0, a1, false); sh.absarc(0, 0, 0.215, a1, a0, true); sh.closePath();
-      const g = new THREE.ExtrudeGeometry(sh, { depth: yf - yb, bevelEnabled: false, curveSegments: 24 }); g.rotateX(-Math.PI / 2); add(fr, g, pm, gx, yb, gz); }
+    // THREE legs (owner, Dec 26): all the same, about 3 in (0.075) wide flat plates with the face toward the centre, at the west, east and south; none on the north (pipe) side
+    for (const [lx, lz, rot] of [[-0.23, 0, Math.PI / 2], [0.23, 0, Math.PI / 2], [0, 0.23, 0]]) add(fr, box(0.075, yf - yb, 0.03), pm, gx + lx, (yf + yb) / 2, gz + lz).rotation.y = rot;
   }
   // WELL PIPE (owner: "run the pipe in and elbow it down the center with a drive line down the center"): the big pipe from under the stand runs on south to the gearhead centre,
   // elbows down through the frame, and the vertical pump drive line runs down the same centre. Pipe size and height are the stand pipe's (r 0.165, y -0.214).
