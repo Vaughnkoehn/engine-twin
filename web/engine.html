@@ -425,10 +425,10 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
       const m = add(cp, cyl(r, L, 16), pm, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); }
     for (let k = 1; k < pts.length - 1; k++) add(cp, new THREE.SphereGeometry(r * 1.18, 16, 12), pm, ...pts[k]); };                   // elbows at the corners
   const xa = 0.235, ya = 0.03;                                                                                                   // A rests on the east rail flat leg
-  run([[xa, 1.40, -0.42], [xa, ya, -0.42], [xa, ya, 1.2], [xa, -0.28, 1.2], [0.03, -0.28, 1.2]]);                                // A: riser, run along the east rail, down at the south end, into the main pipe
-  add(cp, new THREE.SphereGeometry(r * 1.18, 16, 12), pm, xa, 1.40, -0.42);                                                      // cap of the riser
-  add(cp, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(xa, 1.40, -0.42), new THREE.Vector3(xa - 0.01, 1.52, -0.5), new THREE.Vector3(0.2, 1.52, -0.66), new THREE.Vector3(0.2, 1.36, -0.82)]), 30, 0.013, 8), hoseG);   // grey hose over to the tank
-  run([[0.2, 1.22, -0.82], [0.30, 0.95, -0.63], [0.30, 0.10, -0.63], [0.30, 0.10, -0.40], [0.30, -0.40, -0.40], [0.03, -0.40, -0.40]]);   // B: tank to the main pipe
+  run([[-0.14, 1.117, -0.52], [-0.14, 1.40, -0.52], [xa, 1.40, -0.52], [xa, ya, -0.52], [xa, ya, 1.2], [xa, -0.28, 1.2], [0.03, -0.28, 1.2]]);   // A: all hard pipe: riser, elbows over at the top and west to the engine just north of the coils, down into the head top; bottom runs along the east rail, down at the south end, into the main pipe
+  run([[0.30, 0.90, -0.63], [0.30, 0.10, -0.63], [0.30, 0.10, -0.40], [0.30, -0.40, -0.40], [0.03, -0.40, -0.40]]);   // B: hard pipe from a joint at y 0.90 down to the main pipe
+  add(cp, cyl(r * 1.3, 0.04, 16), M(0x3a3a3c, 0.6, 0.4), 0.30, 0.90, -0.63);                                                      // joint collar
+  add(cp, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.30, 0.92, -0.63), new THREE.Vector3(0.30, 0.98, -0.72), new THREE.Vector3(0.20, 1.03, -0.86), new THREE.Vector3(0.15, 1.12, -0.90)]), 30, 0.017, 8), hoseG);   // flex hose from the joint up into the BOTTOM of the tank
 }
 
 // ---------- gauge movement, views, loop ----------
