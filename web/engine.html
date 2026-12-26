@@ -103,17 +103,17 @@ const Wz = (u) => (u - 753.5) / 500, Wy = (v) => (1058 - v) / 500;   // west pho
   cz(gs, 0.165, 2.43, M(0x4b3a30, 0.95, 0.2), xc, -0.214, -0.155);                   // big rusty pipe under the deck (0.33 m dia, z -1.37 to 1.06, runs past both ends of the photo)
   for (const x of [xc - xw / 2 + 0.04, xc + xw / 2 - 0.04]) {
     add(gs, box(0.08, 0.50, 0.08), mat.rust, x, -0.29, 0.75);                         // rusty square leg at the south end (z 0.75)
-  }                     // white tower column at the north end (z -1.10)
+    add(gs, box(0.08, 0.50, 0.08), mat.rust, x, -0.29, -0.95); }                       // and at the north end (z -0.95)                     // white tower column at the north end (z -1.10)
 }
 
 // ---------- coolant reservoir tower at the north end (owner's two photos): a flat tan frame with X bracing and a tank box on top ----------
 // Scale: north photo 988 px/m at the engine (frame about 6 % nearer) gives about 0.82 m wide like the stand; west photo gives 0.17 m deep and a top about 1.40 m above the deck.
-{ const gr2 = grp('Coolant reservoir'), xc = -0.12, zc = -1.10, dp = 0.17, xl = xc - 0.41, xr = xc + 0.41, yb = -0.55, yt = 1.11, yTop = 1.40;
+{ const gr2 = grp('Coolant reservoir'), xc = -0.12, zc = -0.905, dp = 0.17, xl = xc - 0.415, xr = xc + 0.415, yb = 0, yt = 1.11, yTop = 1.40;   // now standing ON the angle iron frame (columns on the rails), just ahead of the pulleys
   const rustDark = M(0x3b2a20, 0.95, 0.15);
-  for (const x of [xl + 0.025, xr - 0.025]) add(gr2, box(0.05, yt - yb, dp), mat.paint, x, (yt + yb) / 2, zc);      // two flat columns down to the ground
-  for (const y of [-0.04, -0.50]) add(gr2, box(xr - xl, 0.05, dp), mat.paint, xc, y, zc);                         // cross bars at the stand level and near the ground
+  for (const x of [-0.51, 0.27]) add(gr2, box(0.05, yt - yb, dp), mat.paint, x, (yt + yb) / 2, zc);      // two flat columns down to the ground
+  add(gr2, box(0.72, 0.05, dp), mat.paint, xc + 0.03, 0.04, zc);                                                   // cross bar tying the columns just above the frame
   const brace = (x1, y1, x2, y2) => { const L = Math.hypot(x2 - x1, y2 - y1), o = add(gr2, box(L, 0.045, 0.02), mat.paint, (x1 + x2) / 2, (y1 + y2) / 2, zc); o.rotation.z = Math.atan2(y2 - y1, x2 - x1); };
-  brace(xl + 0.05, -0.02, xr - 0.05, yt); brace(xr - 0.05, -0.02, xl + 0.05, yt);                                 // X bracing
+  brace(-0.485, 0.05, 0.245, yt); brace(0.245, 0.05, -0.485, yt);                                 // X bracing
   add(gr2, box(xr - xl, yTop - yt, dp), mat.paint, xc, (yTop + yt) / 2, zc);                                      // tank box
   add(gr2, box(0.47, 0.2, 0.01), rustDark, xc, (yTop + yt) / 2 - 0.01, zc - dp / 2 - 0.004);                     // dark rusty plate on the north face
   cx(gr2, 0.055, 0.02, mat.white, xl - 0.01, yTop - 0.15, zc);                                                     // round sight gauge on the west face
