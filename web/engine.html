@@ -114,9 +114,9 @@ for (const sx of [-1, 1]) {
   add(engine, box(0.12, 0.0064, 0.92), mat.intake, xc, yt + 0.0092, -0.027);                // the 1/4 in plate, overhangs the casting a little
   const coilBody = M(0x1d2a4a, 0.45, 0.35), strap = M(0xc4c8cc, 0.3, 0.85);
   for (const z of [-0.434, -0.339, -0.061, 0.024, 0.109, 0.201]) {   // two north of the air cleaner, four south (west photo)
-    const cy = yp + 0.036;
-    cx(engine, 0.036, 0.14, coilBody, xc + 0.02, cy, z);                    // round coil can, axis east-west
-    cx(engine, 0.0377, 0.022, strap, xc + 0.02, cy, z);                    // clamp strap
+    const cy = yp + 0.031;
+    cx(engine, 0.031, 0.14, coilBody, xc + 0.02, cy, z);                    // round coil can, axis east-west
+    cx(engine, 0.0325, 0.022, strap, xc + 0.02, cy, z);                    // clamp strap
     cx(engine, 0.012, 0.03, mat.black, xc + 0.11, cy, z);                // terminal boot on the east end
     add(engine, box(0.04, 0.008, 0.024), mat.intake, xc + 0.02, yp + 0.004, z);   // mounting foot under the can
   }
