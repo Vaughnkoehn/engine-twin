@@ -417,6 +417,20 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
 
 }
 
+// ---------- COOLING PIPES (owner's east photo with two red lines, scale about 410 px/m from deck y 0 to ground y -0.55): two pale 2 in pipes into the main water pipe ----------
+// A: a vertical riser up the north end of the engine (z -0.42) to the tank height, a grey hose over to the reservoir tank; at the bottom it turns south and runs the whole length of the engine ON the east rail, then bends down at z 1.2 and goes into the side of the main water pipe.
+// B: from the reservoir tank's south face it drops diagonally to z -0.63, comes down along the block's north end, jogs south to z -0.40, goes down to near the ground and turns west into the side of the main water pipe.
+{ const cp = grp('Cooling pipes'), pm = M(0xd8d5c8, 0.8, 0.15), r = 0.03, hoseG = M(0x6b6f73, 0.9, 0.1);
+  const run = (pts) => { for (let k = 0; k < pts.length - 1; k++) { const a = new THREE.Vector3(...pts[k]), b = new THREE.Vector3(...pts[k + 1]), L = a.distanceTo(b);
+      const m = add(cp, cyl(r, L, 16), pm, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); }
+    for (let k = 1; k < pts.length - 1; k++) add(cp, new THREE.SphereGeometry(r * 1.18, 16, 12), pm, ...pts[k]); };                   // elbows at the corners
+  const xa = 0.235, ya = 0.03;                                                                                                   // A rests on the east rail flat leg
+  run([[xa, 1.40, -0.42], [xa, ya, -0.42], [xa, ya, 1.2], [xa, -0.28, 1.2], [0.03, -0.28, 1.2]]);                                // A: riser, run along the east rail, down at the south end, into the main pipe
+  add(cp, new THREE.SphereGeometry(r * 1.18, 16, 12), pm, xa, 1.40, -0.42);                                                      // cap of the riser
+  add(cp, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(xa, 1.40, -0.42), new THREE.Vector3(xa - 0.01, 1.52, -0.5), new THREE.Vector3(0.2, 1.52, -0.66), new THREE.Vector3(0.2, 1.36, -0.82)]), 30, 0.013, 8), hoseG);   // grey hose over to the tank
+  run([[0.2, 1.22, -0.82], [0.30, 0.95, -0.63], [0.30, 0.10, -0.63], [0.30, 0.10, -0.40], [0.30, -0.40, -0.40], [0.03, -0.40, -0.40]]);   // B: tank to the main pipe
+}
+
 // ---------- gauge movement, views, loop ----------
 let rpm = 1250;
 function needle() { const f = [45 / 80, 190 / 250, 13.8 / 16, rpm / 2000]; gauges.forEach((g, i) => { g.pivot.rotation.z = 2.36 - f[i] * 4.72; }); }
