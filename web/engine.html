@@ -125,26 +125,35 @@ for (const sx of [-1, 1]) {
   // (owner: round, mounted to the top of the plate, seen from the south). Coil positions follow the west photo (two dark ones at the north
   // end, four blue ones to the south); sizes are guesses from that photo.
   const yt = 1.1214, yp = yt + 0.0124, xc = -0.29;
+  // owner's edit-mode positions (Dec 26), baked in: the plate stops at the throttle bracket (south end z 0.262), the coils are evened out
+  // (pitch 0.079 m, all at the same height) and stand 37 mm higher on a 1.5 in angle iron (horizontal leg on top, vertical leg down on the EAST side,
+  // its west edge just east of the throttle bracket)
   const gp = grp('Coil plate');
-  add(gp, box(0.09, 0.006, 0.84), mat.intake, xc, yt + 0.003, -0.027);                 // seat under the plate
-  add(gp, box(0.12, 0.0064, 0.92), mat.intake, xc, yt + 0.0092, -0.027);                // the 1/4 in plate, overhangs the casting a little
-  const coilBody = M(0x1d2a4a, 0.45, 0.35), strap = M(0xc4c8cc, 0.3, 0.85);
+  add(gp, box(0.09, 0.006, 0.665), mat.intake, xc, yt + 0.003, -0.0805);                  // seat under the plate
+  add(gp, box(0.12, 0.0064, 0.715), mat.intake, xc, yt + 0.0092, -0.0955);                // the 1/4 in plate, z -0.453 to 0.262
+  const coilBody = M(0x1d2a4a, 0.45, 0.35), strap = M(0xc4c8cc, 0.3, 0.85), angle = M(0x5a5d60, 0.6, 0.5);
+  const yTop = yp + 0.037;                                                                  // top of the angle iron = bottom of the coils (1.1708)
+  for (const [name, z0, z1] of [['Angle iron north', -0.448, -0.289], ['Angle iron south', -0.065, 0.252]]) {
+    const ga = grp(name), len = z1 - z0, zc = (z0 + z1) / 2;
+    add(ga, box(0.038, 0.005, len), angle, -0.321, yTop - 0.0025, zc);                      // horizontal leg on top
+    add(ga, box(0.005, 0.038, len), angle, -0.3045, yTop - 0.019, zc);                      // vertical leg down on the east side
+  }
   let ci = 0;
-  for (const z of [-0.434, -0.339, -0.061, 0.024, 0.109, 0.201]) {
-    const g = grp('Coil ' + (++ci));   // two north of the air cleaner, four south (west photo)
-    const cy = yp + 0.031;
-    cx(g, 0.031, 0.14, coilBody, xc + 0.02, cy, z);                    // round coil can, axis east-west
-    cx(g, 0.0325, 0.022, strap, xc + 0.02, cy, z);                    // clamp strap
-    cx(g, 0.012, 0.03, mat.black, xc + 0.11, cy, z);                // terminal boot on the east end
-    add(g, box(0.04, 0.008, 0.024), mat.intake, xc + 0.02, yp + 0.004, z);   // mounting foot under the can
+  for (const z of [-0.408, -0.329, -0.025, 0.054, 0.133, 0.212]) {   // two north of the air cleaner, four south (owner's edit-mode result, evened out)
+    const g = grp('Coil ' + (++ci)), cy = yTop + 0.031, sx = -0.297;
+    cx(g, 0.031, 0.14, coilBody, xc + 0.02, cy, z);                       // round coil can, axis east-west
+    cx(g, 0.0325, 0.022, strap, sx, cy, z);                                // clamp strap
+    cx(g, 0.012, 0.03, mat.black, xc + 0.11, cy, z);                       // terminal boot on the east end
+    add(g, box(0.022, 0.003, 0.075), strap, sx, yTop + 0.0015, z);        // clamp tab, bolted to the angle iron
+    for (const d of [-1, 1]) add(g, box(0.022, 0.018, 0.004), strap, sx, yTop + 0.012, z + d * 0.0345);   // clamp ears that pinch the coil
   }
 }
 // throttle cable handle (owner's west and south photos): a rusty round knob on a small rusty bracket at the south end of the coil plate, west of the intake
 { const rust = M(0x6b4a33, 0.9, 0.2), gt = grp('Throttle handle');
-  add(gt, box(0.11, 0.006, 0.03), rust, -0.395, 1.1214 + 0.0153, 0.335);              // shelf on the plate edge
-  add(gt, box(0.08, 0.08, 0.01), rust, -0.41, 1.1214 + 0.0183 + 0.04, 0.335);         // bracket plate
-  cz(gt, 0.03, 0.045, rust, -0.427, 1.165, 0.36);                                  // knob, axis north-south
-  cz(gt, 0.012, 0.047, mat.dark, -0.427, 1.165, 0.362); }
+  add(gt, box(0.11, 0.006, 0.03), rust, -0.395, 1.1214 + 0.0153, 0.267);              // shelf on the plate edge
+  add(gt, box(0.08, 0.08, 0.01), rust, -0.41, 1.1214 + 0.0183 + 0.04, 0.267);         // bracket plate
+  cz(gt, 0.03, 0.045, rust, -0.427, 1.165, 0.292);                                  // knob, axis north-south
+  cz(gt, 0.012, 0.047, mat.dark, -0.427, 1.165, 0.294); }
 // air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
 const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on the intake centreline (about 15 mm east of it)
 const gac = grp('Air cleaner and mixer');
@@ -255,7 +264,7 @@ if (shot) {
   // put each group's origin at the centre of its parts, so the drag arrows appear on the part; the offset is the position minus that home
   for (const k in parts) { const g = parts[k], c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()); g.children.forEach((ch) => ch.position.sub(c)); g.position.copy(c); g.userData.home = c.clone(); }
   const off = (g) => g.position.clone().sub(g.userData.home);
-  const KEY = 'engine_offsets_v1', mm = (v) => (v >= 0 ? '+' : '') + Math.round(v * 1000);
+  const KEY = 'engine_offsets_v2', mm = (v) => (v >= 0 ? '+' : '') + Math.round(v * 1000);
   let sel = null, on = false, step = 0.001, hl = null;
   try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in saved) if (parts[k]) parts[k].position.copy(parts[k].userData.home).add(new THREE.Vector3(...saved[k])); } catch (e) {}
   function listing() { const rows = []; for (const k in parts) { const p = off(parts[k]); if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 0.0005) rows.push(`${k}: x ${mm(p.x)} mm, y ${mm(p.y)} mm, z ${mm(p.z)} mm`); }
