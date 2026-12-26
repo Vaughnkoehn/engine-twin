@@ -383,17 +383,21 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
   for (const z of [zn, zs]) for (const sx of [-1, 1]) tube(dxm - sx * dxGnd, yg, z, dxm + sx * dxTop, ytop, z);   // the two crossing pipes
   for (const sx of [-1, 1]) tube(dxm + sx * dxTop, ytop, zn, dxm + sx * dxTop, ytop, zs);               // long rails along the drum tying the frames at the cradle
   tube(dxm, ycx, zn, dxm, ycx, zs);                                                                      // tie between the two crossings
-  // DRIP OILER (owner's picture): brass needle valve oiler threaded into the LOW bung like a T: threaded stub into the bung, hex, body with a side outlet pointing down, lock nut, stem and knurled knob out the south end
-  { const oy = dyc - 0.2, z0 = bz + 0.004, hexM = M(0xc9a43f, 0.35, 0.85), knobM = M(0xd8b246, 0.5, 0.7);
-    cz(od, 0.007, 0.024, brass, dxm, oy, z0 + 0.01);                                                      // threaded stub into the bung
-    const h1 = cz(od, 0.016, 0.012, hexM, dxm, oy, z0 + 0.03); h1.geometry = new THREE.CylinderGeometry(0.016, 0.016, 0.012, 6);   // hex
-    cz(od, 0.0125, 0.05, brass, dxm, oy, z0 + 0.061);                                                     // body
-    add(od, cyl(0.0075, 0.04, 14), brass, dxm, oy - 0.02, z0 + 0.062); add(od, cyl(0.0105, 0.012, 14), hexM, dxm, oy - 0.04, z0 + 0.062);   // side outlet (the T) with a hose barb
-    const h2 = cz(od, 0.014, 0.01, hexM, dxm, oy, z0 + 0.091); h2.geometry = new THREE.CylinderGeometry(0.014, 0.014, 0.01, 6);   // lock nut
-    cz(od, 0.004, 0.026, brass, dxm, oy, z0 + 0.109); cz(od, 0.011, 0.014, knobM, dxm, oy, z0 + 0.126);   // needle stem and knurled knob
+  // DRIP OILER (owner's picture, Dec 26 update: "pipe comes out of the gearbox oil drum and then the oil dripper is standing up, the knob is on top"): a short pipe nipple leaves the LOW bung horizontally, an elbow turns it up, and the brass oiler STANDS on the elbow (threaded stub down, hex, body with a side outlet toward the gearhead, lock nut, stem, knurled knob on TOP)
+  { const oy = dyc - 0.2, hexM = M(0xc9a43f, 0.35, 0.85), knobM = M(0xd8b246, 0.5, 0.7), pipeG = M(0x3a3a3c, 0.7, 0.5);
+    const ze = bz + 0.085;                                                                                // oiler axis z
+    cz(od, 0.011, 0.085, pipeG, dxm, oy, bz + 0.0425);                                                    // pipe nipple out of the bung
+    add(od, new THREE.SphereGeometry(0.017, 16, 12), pipeG, dxm, oy, ze);                                 // elbow
+    add(od, cyl(0.012, 0.03, 12), pipeG, dxm, oy + 0.02, ze);                                             // short riser out of the elbow (pipe thread)
+    add(od, cyl(0.007, 0.024, 12), brass, dxm, oy + 0.04, ze);                                            // oiler's threaded stub
+    add(od, new THREE.CylinderGeometry(0.016, 0.016, 0.012, 6), hexM, dxm, oy + 0.056, ze);               // hex
+    add(od, cyl(0.0125, 0.05, 14), brass, dxm, oy + 0.087, ze);                                           // body
+    const so = cz(od, 0.0075, 0.04, brass, dxm, oy + 0.087, ze + 0.02); cz(od, 0.0105, 0.012, hexM, dxm, oy + 0.087, ze + 0.044);   // side outlet toward the gearhead with a hose barb
+    add(od, new THREE.CylinderGeometry(0.014, 0.014, 0.01, 6), hexM, dxm, oy + 0.117, ze);                // lock nut
+    add(od, cyl(0.004, 0.026, 10), brass, dxm, oy + 0.135, ze); add(od, cyl(0.011, 0.014, 20), knobM, dxm, oy + 0.155, ze);   // needle stem and knurled knob on TOP
     const gx2 = -0.12 + 0.235, ty = -0.08 + 0.2, tz = 2.84;                                                // oil inlet on the gearhead, east side, low
     cx(od, 0.013, 0.035, brass, gx2 + 0.012, ty, tz);                                                      // inlet nipple
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(dxm, oy - 0.05, z0 + 0.062), new THREE.Vector3(dxm, oy - 0.2, z0 + 0.12), new THREE.Vector3(dxm - 0.06, 0.2, 2.65), new THREE.Vector3(0.24, ty + 0.03, 2.8), new THREE.Vector3(gx2 + 0.03, ty, tz)]);
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(dxm, oy + 0.087, ze + 0.05), new THREE.Vector3(dxm, oy + 0.02, ze + 0.12), new THREE.Vector3(dxm - 0.06, 0.2, 2.65), new THREE.Vector3(0.24, ty + 0.03, 2.8), new THREE.Vector3(gx2 + 0.03, ty, tz)]);
     add(od, new THREE.TubeGeometry(curve, 48, 0.0105, 8), hoseM); }
   // ENGINE OIL SUPPLY (owner, Dec 26): the same black drum on the same pipe X frames at the NORTH end, east of the coolant reservoir tower: axis north-south, its FRONT (south end, with the bungs) about even with the reservoir and FACING SOUTH toward the engine. Free flow (gravity) from the low bung, under the engine, to the red oil box on the engine's west face that keeps the pan topped off.
   { const os = grp('Oil supply drum'); tg = os;
