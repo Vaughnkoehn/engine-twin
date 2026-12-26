@@ -24,7 +24,7 @@
   <div class="g"><button id="edStep">step 1 mm</button><button id="edRes">reset part</button><button id="edResAll">reset all</button></div>
   <button id="edCopy" style="width:100%">Copy changes</button><textarea id="edOut" readonly placeholder="Moved parts will be listed here"></textarea></div>
 <div class="bar" id="bar">
-  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button>
+  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button><button data-v="meter">Meter</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -431,11 +431,31 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
   add(cp, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.30, 0.92, -0.63), new THREE.Vector3(0.30, 0.98, -0.72), new THREE.Vector3(0.20, 1.03, -0.86), new THREE.Vector3(0.15, 1.12, -0.90)]), 30, 0.017, 8), hoseG);   // flex hose from the joint up into the BOTTOM of the tank
 }
 
+// ---------- WATER MAIN NORTH EXTENSION (owner: add about 3 ft to the main pipe, then flange, flow meter about 1 ft, flange, then 6 ft more pipe; his photo of the meter: white body, round electronics head on top) ----------
+{ const wm = grp('Water main north'), px = -0.12, py = -0.325, R = 0.165, pipeM = M(0x4b3a30, 0.95, 0.2), flM = M(0x3d2f27, 0.9, 0.3), white = M(0xdadcd8, 0.6, 0.1), tan = M(0xb7a98a, 0.7, 0.1);
+  const z0 = -1.37, L1 = 0.914, FT = 0.035, ML = 0.305, L2 = 1.829;                       // old pipe end, 3 ft, flange thickness, meter 1 ft, 6 ft
+  const za = z0 - L1;                                                                       // z of the first flange face
+  cz(wm, R, L1, pipeM, px, py, z0 - L1 / 2);                                                // 3 ft added
+  const fl = (zc) => { cz(wm, 0.21, FT, flM, px, py, zc); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; add(wm, cyl(0.012, 0.012, 8), mat.steel, px + Math.cos(a) * 0.18, py + Math.sin(a) * 0.18, zc).rotation.x = Math.PI / 2; } };
+  const zf1 = za - FT / 2, zf2 = za - FT * 1.5;                                             // pipe flange, meter flange (bolted face to face)
+  fl(zf1); fl(zf2);
+  const zm0 = za - FT * 2, zm1 = zm0 - ML;                                                  // meter body, 1 ft
+  cz(wm, 0.17, ML, white, px, py, (zm0 + zm1) / 2);
+  cz(wm, 0.175, 0.02, white, px, py, zm0 - 0.04); cz(wm, 0.175, 0.02, white, px, py, zm1 + 0.04);   // end rims
+  add(wm, cyl(0.045, 0.1, 20), white, px, py + R + 0.02, (zm0 + zm1) / 2);                  // neck
+  add(wm, cyl(0.075, 0.11, 24), tan, px, py + R + 0.12, (zm0 + zm1) / 2);                   // electronics head
+  const zf3 = zm1 - FT / 2, zf4 = zm1 - FT * 1.5;                                           // meter flange, pipe flange
+  fl(zf3); fl(zf4);
+  const zp = zm1 - FT * 2;
+  cz(wm, R, L2, pipeM, px, py, zp - L2 / 2);                                                // 6 ft on
+  add(wm, new THREE.RingGeometry(R * 0.82, R, 32), M(0x1b1512, 1, 0), px, py, zp - L2 - 0.001).rotation.y = Math.PI;   // dark open end
+}
+
 // ---------- gauge movement, views, loop ----------
 let rpm = 1250;
 function needle() { const f = [45 / 80, 190 / 250, 13.8 / 16, rpm / 2000]; gauges.forEach((g, i) => { g.pivot.rotation.z = 2.36 - f[i] * 4.72; }); }
 needle();
-const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]] };
+const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]], meter: [[-2.6, 1.0, -3.4], [-0.12, -0.2, -2.8]] };
 const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
 const shot = Q.get('shot');                                            // ?shot=west or east: orthographic, pixel for pixel with the photos
 let camera = persp, controls = null;
