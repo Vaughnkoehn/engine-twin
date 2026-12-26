@@ -157,8 +157,8 @@ for (const sx of [-1, 1]) {
 // air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
 const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on the intake centreline (about 15 mm east of it)
 const gac = grp('Air cleaner and mixer');
-add(gac, cyl(0.17, 0.33, 40), mat.zinc, ax, 1.395, -0.17);
-add(gac, cyl(0.175, 0.02, 40), mat.steel, ax, 1.57, -0.17);
+add(gac, cyl(0.17, 0.33, 40), mat.zinc, ax, 1.4331, -0.17);                  // air cleaner moved up 1.5 in (owner), bottom now y 1.2681
+add(gac, cyl(0.175, 0.02, 40), mat.steel, ax, 1.6081, -0.17);
 // throttle body stack (owner): round up to the angle iron top level (1.1708), a square flange about 1/2 in (12.7 mm) thick, then round again into the air cleaner
 const fl0 = 1.1907, fl1 = 1.2034, fb0 = 1.1338, fb1 = 1.1465;                       // upper flange y 1.1907 to 1.2034; bottom flange (on the plate) y 1.1338 to 1.1465, both 12.7 mm thick
 const roundFlange = (y0, y1) => { const w = 0.15, r = 0.025, h = w / 2, sh = new THREE.Shape();                       // square flange with rounded corners
@@ -169,15 +169,15 @@ const roundFlange = (y0, y1) => { const w = 0.15, r = 0.025, h = w / 2, sh = new
 roundFlange(fb0, fb1);                                                                // flange where the throttle body bolts to the engine
 add(gac, cyl(0.06, fl0 - fb1, 28), mat.dark, ax, (fb1 + fl0) / 2, -0.17);           // lower round body, between the two flanges (same diameter as the upper one)
 roundFlange(fl0, fl1);
-add(gac, cyl(0.06, 1.25 - fl1, 28), mat.dark, ax, (fl1 + 1.25) / 2, -0.17);         // upper round body into the air cleaner (can bottom 1.23)
+add(gac, cyl(0.06, 1.29 - fl1, 28), mat.dark, ax, (fl1 + 1.29) / 2, -0.17);         // upper round body into the air cleaner (can bottom 1.23)
 // throttle lever (owner): centred between the two flanges and on the round, a rod sticks about 1/2 in out the west side, the lever stands up about 2 in,
 // and the cable runs straight from the lever top to the throttle cable handle (the cable is about 3/4 of the way up the coils)
 { const yL = (fb1 + fl0) / 2, xr = ax - 0.06 - 0.0127, yTopL = yL + 0.0508, yCab = 1.1915, gl = grp('Throttle lever'), gcb = grp('Throttle cable');
   cx(gl, 0.004, 0.02, mat.steel, ax - 0.06 - 0.0027, yL, -0.17);                                // rod through the body, 1/2 in out the west side
   add(gl, box(0.004, 0.0588, 0.014), mat.steel, xr - 0.002, (yL - 0.008 + yTopL) / 2, -0.17);   // lever, about 2 in tall above the rod
   cx(gl, 0.007, 0.004, mat.steel, xr - 0.0045, yL, -0.17);                                       // nut on the rod end
-  cx(gl, 0.003, 0.014, mat.steel, xr - 0.008, yCab, -0.17);                                      // pin where the cable attaches, about 1/3 of the way up the coils
-  strut(gcb, [xr - 0.012, yCab, -0.17], [-0.427, yCab, 0.2695], 0.003, mat.black); }
+  cx(gl, 0.003, 0.014, mat.steel, xr - 0.008, yTopL - 0.004, -0.17);                           // pin at the far (top) end of the lever, where the cable attaches
+  strut(gcb, [xr - 0.012, yTopL - 0.004, -0.17], [-0.427, yCab, 0.2695], 0.003, mat.black); }
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
 { const E = (u, v) => [(461 - u) / 540, 0.614 + (815 - v) / 540];
