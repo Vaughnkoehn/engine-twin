@@ -109,8 +109,9 @@ for (const sx of [-1, 1]) {
   // top: a plain 1/4 in (6.4 mm) plate covers both square openings. The six round coils lie east-west on it, directly above the intake
   // (owner: round, mounted to the top of the plate, seen from the south). Coil positions follow the west photo (two dark ones at the north
   // end, four blue ones to the south); sizes are guesses from that photo.
-  const yt = 1.1214, yp = yt + 0.0064, xc = -0.29;
-  add(engine, box(0.1, 0.0064, 0.88), mat.intake, xc, yt + 0.0032, -0.027);
+  const yt = 1.1214, yp = yt + 0.0124, xc = -0.29;
+  add(engine, box(0.09, 0.006, 0.84), mat.intake, xc, yt + 0.003, -0.027);                 // seat under the plate
+  add(engine, box(0.12, 0.0064, 0.92), mat.intake, xc, yt + 0.0092, -0.027);                // the 1/4 in plate, overhangs the casting a little
   const coilBody = M(0x1d2a4a, 0.45, 0.35), strap = M(0xc4c8cc, 0.3, 0.85);
   for (const z of [-0.406, -0.318, -0.057, 0.026, 0.11, 0.194]) {   // two north of the air cleaner, four south (west photo)
     const cy = yp + 0.036;
