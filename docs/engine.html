@@ -150,8 +150,9 @@ for (const sx of [-1, 1]) {
 }
 // throttle cable handle (owner's west and south photos): a rusty round knob on a small rusty bracket at the south end of the coil plate, west of the intake
 { const rust = M(0x6b4a33, 0.9, 0.2), gt = grp('Throttle handle');
-  add(gt, box(0.11, 0.006, 0.03), rust, -0.321, 1.1214 + 0.0153, 0.267);              // shelf on the plate edge
-  add(gt, box(0.08, 0.09, 0.01), rust, -0.336, 1.1848, 0.267);         // bracket plate
+  { const bp = [[-0.4470, 1.2697], [-0.3941, 1.2681], [-0.3195, 1.1305], [-0.4487, 1.1257]];   // bracket outline traced by the owner on the south photo (about 1279 px/m, air cleaner can as the ruler)
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(bp.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.01, bevelEnabled: false }); g.translate(0, 0, -0.005);
+    add(gt, g, rust, 0, 0, 0.267); }                                                            // bracket plate, in the x-y plane, 10 mm thick
   // push/pull twist-lock throttle handle (owner's reference picture): chrome threaded barrel through the bracket plate with jam nuts, black twist collar, red knob
   const hx = -0.353, hy = 1.1915, chrome = M(0xc4c8cc, 0.25, 0.9);
   cz(gt, 0.0075, 0.1, chrome, hx, hy, 0.29);                      // threaded barrel, z 0.24 to 0.34
