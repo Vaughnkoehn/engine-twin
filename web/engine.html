@@ -333,9 +333,9 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
   for (let k = 1; k <= 12; k++) { const t = k / 12 * Math.PI / 2; prof.push([0.19 * Math.cos(t), 0.86 + 0.18 * Math.sin(t)]); }
   add(gb, new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(q[0], q[1])), 56), pale, gx, g0, gz);               // body, band and dome in one turned profile
   add(gb, box(0.30, 0.33, 0.1), pale, gx, g0 + 0.45, gz - 0.215);                                                    // square pad on the input side
-  { const pts = [[0, -0.14]]; for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push([0.105 + 0.07 * Math.pow(1 - u, 2.2), -0.14 + u * 0.28]); } pts.push([0, 0.14]);   // input nose now FLARES OUT gradually toward the engine (r 0.105 at the body to 0.175 at the mouth)
+  { const pts = [[0, -0.14]]; for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push([0.10 + 0.075 * Math.pow(u, 2.2), -0.14 + u * 0.28]); } pts.push([0, 0.14]);   // input nose: narrow neck at the driveline end (r 0.10) FLARING OUT gradually toward the body (r 0.175), concave curve
     const nose = add(gb, new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 40), pale, dx, dy, 2.48); nose.rotation.x = Math.PI / 2;
-    cz(gb, 0.18, 0.02, pale, dx, dy, 2.35); }                                                              // flat lip ring at the mouth
+  }
   cz(gb, 0.08, 0.03, mat.steel, dx, dy, 2.325);                                                                    // input companion flange
   // (stub removed: the driveline flange now bolts straight to this input flange)
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; add(gb, cyl(0.016, 0.014, 6), mat.steel, gx + Math.cos(a) * 0.262, g0 + 0.072, gz + Math.sin(a) * 0.262); }   // base bolt heads
@@ -356,7 +356,7 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
     cz(wp, 0.165, z0 - 1.06, pipeM, gx, y1, (z0 + 1.06) / 2);                                              // horizontal run, z 1.06 to the start of the bend
     const bend = add(wp, new THREE.TorusGeometry(R, 0.165, 28, 56, Math.PI / 2), pipeM, gx, y1 - R, z0); bend.rotation.y = -Math.PI / 2;   // gradual elbow, vertical (and centred on the gearhead) by the time it is underground
     // bolted flange joint in the run: two flanges face to face with a gasket and 8 bolts (owner: join the flanges)
-    { const zf = 2.0, t = 0.035;
+    { const zf = 2.2, t = 0.035;
       cz(wp, 0.21, t, mat.steel, gx, y1, zf - t / 2); cz(wp, 0.21, t, mat.steel, gx, y1, zf + t / 2); cz(wp, 0.2, 0.004, mat.dark || M(0x222222), gx, y1, zf);
       for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8, bx = gx + Math.cos(a) * 0.185, by = y1 + Math.sin(a) * 0.185;
         cz(wp, 0.011, 0.1, mat.steel, bx, by, zf); cz(wp, 0.02, 0.016, mat.steel, bx, by, zf - t - 0.008); cz(wp, 0.02, 0.016, mat.steel, bx, by, zf + t + 0.008); } }
@@ -368,7 +368,7 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
 // ---------- OIL DRIPPER (owner: 55 gal drum on the EAST side, laying flat, with the oil dripper) ----------
 // Pink/rusty drum like the owner's well photo on a white tube stand, east of the driveline and beside the gearhead; line from the low bung (south end) to a T fitting and needle valve low on the gearhead's east side.
 { const od = grp('Oil dripper'), gx = -0.12, gz = 2.84, g0 = -0.08, dxm = 0.42, dzc = 1.95, dyc = 0.82, R = 0.29, Ln = 0.88;
-  const pink = M(0xb5787a, 0.92, 0.15), pinkD = M(0x8f5555, 0.95, 0.2), white = M(0xe6e8e6, 0.7, 0.1), brass = M(0xb08d3c, 0.4, 0.8), hoseM = M(0x7a4a32, 0.95, 0.1);
+  const pink = M(0x1f1f21, 0.6, 0.3), pinkD = M(0x131314, 0.7, 0.3), white = M(0xe6e8e6, 0.7, 0.1), brass = M(0xb08d3c, 0.4, 0.8), hoseM = M(0x7a4a32, 0.95, 0.1);
   cz(od, R, Ln, pink, dxm, dyc, dzc);                                                                    // drum body 0.58 dia x 0.88 long, axis north-south
   for (const dz of [-0.4, -0.13, 0.13, 0.4]) cz(od, R + 0.008, 0.03, pinkD, dxm, dyc, dzc + dz);        // rolling hoops
   for (const e of [-1, 1]) cz(od, R - 0.01, 0.012, pinkD, dxm, dyc, dzc + e * (Ln / 2 + 0.003));       // end rims
