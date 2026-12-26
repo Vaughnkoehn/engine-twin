@@ -9,14 +9,26 @@
   .bar button{border:1px solid #8a959e;background:#f4f6f7;color:#1d2328;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
   .bar button:active{background:#dfe5e9}
   .note{position:fixed;left:12px;top:10px;background:rgba(255,255,255,.85);border-radius:8px;padding:6px 10px;max-width:420px}
+  .bar button.on{background:#ffd23f;border-color:#a8841a}
+  #ed{position:fixed;right:12px;top:10px;width:268px;background:rgba(255,255,255,.93);border-radius:10px;padding:10px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+  #ed b{display:block;margin-bottom:4px}
+  #ed .g{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0}
+  #ed button{border:1px solid #8a959e;background:#f4f6f7;border-radius:7px;padding:7px 4px;font:inherit;cursor:pointer}
+  #ed textarea{width:100%;height:96px;box-sizing:border-box;font:12px/1.3 ui-monospace,monospace;margin-top:6px}
+  #ed .s{color:#566;font-size:12px}
 </style></head><body>
 <div id="stage"></div>
 <div class="note">Cummins NT 855, engine only, real size (block about 1.14 m). Drag to orbit, scroll to zoom, right drag to pan.</div>
+<div id="ed"><b id="edName">Edit mode: click a part</b><div class="s" id="edOff">Drag the arrows, or nudge with the buttons. Arrow keys: west/east, north/south; PageUp/PageDown: up/down. Shift = 10 mm.</div>
+  <div class="g"><button data-n="x-">west</button><button data-n="z-">north</button><button data-n="y+">up</button><button data-n="x+">east</button><button data-n="z+">south</button><button data-n="y-">down</button></div>
+  <div class="g"><button id="edStep">step 1 mm</button><button id="edRes">reset part</button><button id="edResAll">reset all</button></div>
+  <button id="edCopy" style="width:100%">Copy changes</button><textarea id="edOut" readonly placeholder="Moved parts will be listed here"></textarea></div>
 <div class="bar" id="bar">
   <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
 <script>
 // Engine-local coordinates in metres: x east, z south (the engine faces north, -z), y up, y = 0 at the bottom of the oil pan,
 // z = 0 at the middle of the block. West photo scale 500 px/m (u -> z = (u - 753.5)/500, v -> y = (1058 - v)/500).
@@ -67,6 +79,9 @@ const floor = add(scene, new THREE.PlaneGeometry(40, 40), mat.floor, 0, -0.07, 0
 add(scene, box(1.3, 0.06, 2.6), mat.deck, 0, -0.03, 0.05);   // stand deck
 
 const engine = new THREE.Group(); scene.add(engine);
+// pickable parts for Edit mode: each is a group at the origin whose children keep their absolute engine coordinates, so its position is the offset
+const parts = {};
+const grp = (name) => { const g = new THREE.Group(); g.userData.part = name; engine.add(g); parts[name] = g; return g; };
 const Wz = (u) => (u - 753.5) / 500, Wy = (v) => (1058 - v) / 500;   // west photo pixels to engine metres
 
 // ---------- core: pan, block, heads, rocker cover ----------
@@ -110,30 +125,33 @@ for (const sx of [-1, 1]) {
   // (owner: round, mounted to the top of the plate, seen from the south). Coil positions follow the west photo (two dark ones at the north
   // end, four blue ones to the south); sizes are guesses from that photo.
   const yt = 1.1214, yp = yt + 0.0124, xc = -0.29;
-  add(engine, box(0.09, 0.006, 0.84), mat.intake, xc, yt + 0.003, -0.027);                 // seat under the plate
-  add(engine, box(0.12, 0.0064, 0.92), mat.intake, xc, yt + 0.0092, -0.027);                // the 1/4 in plate, overhangs the casting a little
+  const gp = grp('Coil plate');
+  add(gp, box(0.09, 0.006, 0.84), mat.intake, xc, yt + 0.003, -0.027);                 // seat under the plate
+  add(gp, box(0.12, 0.0064, 0.92), mat.intake, xc, yt + 0.0092, -0.027);                // the 1/4 in plate, overhangs the casting a little
   const coilBody = M(0x1d2a4a, 0.45, 0.35), strap = M(0xc4c8cc, 0.3, 0.85);
-  for (const z of [-0.434, -0.339, -0.061, 0.024, 0.109, 0.201]) {   // two north of the air cleaner, four south (west photo)
+  let ci = 0;
+  for (const z of [-0.434, -0.339, -0.061, 0.024, 0.109, 0.201]) {
+    const g = grp('Coil ' + (++ci));   // two north of the air cleaner, four south (west photo)
     const cy = yp + 0.031;
-    cx(engine, 0.031, 0.14, coilBody, xc + 0.02, cy, z);                    // round coil can, axis east-west
-    cx(engine, 0.0325, 0.022, strap, xc + 0.02, cy, z);                    // clamp strap
-    cx(engine, 0.012, 0.03, mat.black, xc + 0.11, cy, z);                // terminal boot on the east end
-    add(engine, box(0.04, 0.008, 0.024), mat.intake, xc + 0.02, yp + 0.004, z);   // mounting foot under the can
+    cx(g, 0.031, 0.14, coilBody, xc + 0.02, cy, z);                    // round coil can, axis east-west
+    cx(g, 0.0325, 0.022, strap, xc + 0.02, cy, z);                    // clamp strap
+    cx(g, 0.012, 0.03, mat.black, xc + 0.11, cy, z);                // terminal boot on the east end
+    add(g, box(0.04, 0.008, 0.024), mat.intake, xc + 0.02, yp + 0.004, z);   // mounting foot under the can
   }
 }
 // throttle cable handle (owner's west and south photos): a rusty round knob on a small rusty bracket at the south end of the coil plate, west of the intake
-{ const rust = M(0x6b4a33, 0.9, 0.2);
-  add(engine, box(0.11, 0.006, 0.03), rust, -0.395, 1.1214 + 0.0153, 0.335);              // shelf on the plate edge
-  add(engine, box(0.08, 0.08, 0.01), rust, -0.41, 1.1214 + 0.0183 + 0.04, 0.335);         // bracket plate
-  cz(engine, 0.03, 0.045, rust, -0.427, 1.165, 0.36);                                  // knob, axis north-south
-  cz(engine, 0.012, 0.047, mat.dark, -0.427, 1.165, 0.362); }
+{ const rust = M(0x6b4a33, 0.9, 0.2), gt = grp('Throttle handle');
+  add(gt, box(0.11, 0.006, 0.03), rust, -0.395, 1.1214 + 0.0153, 0.335);              // shelf on the plate edge
+  add(gt, box(0.08, 0.08, 0.01), rust, -0.41, 1.1214 + 0.0183 + 0.04, 0.335);         // bracket plate
+  cz(gt, 0.03, 0.045, rust, -0.427, 1.165, 0.36);                                  // knob, axis north-south
+  cz(gt, 0.012, 0.047, mat.dark, -0.427, 1.165, 0.362); }
 // air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
 const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on the intake centreline (about 15 mm east of it)
-add(engine, cyl(0.17, 0.33, 40), mat.zinc, ax, 1.395, -0.17);
-add(engine, cyl(0.175, 0.02, 40), mat.steel, ax, 1.57, -0.17);
-add(engine, cyl(0.085, 0.1, 24), mat.dark, ax, 1.18, -0.17);
-add(engine, cyl(0.04, 0.06, 16), mat.steel, ax, 1.23, -0.17);
-hose(engine, [[ax, 1.25, -0.25], [-0.2, 1.3, -0.45], [-0.1, 1.33, -0.7], [-0.03, 1.2, -0.95]], 0.024, M(0xb8312a, 0.6, 0.1));   // red gas hose, heads north to the tower
+const gac = grp('Air cleaner and mixer');
+add(gac, cyl(0.17, 0.33, 40), mat.zinc, ax, 1.395, -0.17);
+add(gac, cyl(0.175, 0.02, 40), mat.steel, ax, 1.57, -0.17);
+add(gac, cyl(0.085, 0.1, 24), mat.dark, ax, 1.18, -0.17);
+add(gac, cyl(0.04, 0.06, 16), mat.steel, ax, 1.23, -0.17);
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
 { const E = (u, v) => [(461 - u) / 540, 0.614 + (815 - v) / 540];
@@ -142,12 +160,14 @@ hose(engine, [[ax, 1.25, -0.25], [-0.2, 1.3, -0.45], [-0.1, 1.33, -0.7], [-0.03,
   for (let i = 0; i < 6; i++) { const z = -0.4125 + i * 0.165; cx(engine, 0.05, 0.05, mat.exh, 0.255, 0.86, z); }
 }
 cx(engine, 0.065, 0.1, mat.exh, 0.4, 0.88, 0.0);
-add(engine, cyl(0.062, 0.84, 18), mat.exh, 0.43, 1.3, 0.07);                          // riser
-add(engine, new THREE.SphereGeometry(0.075, 18, 14), mat.exh, 0.43, 1.74, 0.07);     // elbow
-cx(engine, 0.06, 0.12, mat.exh, 0.5, 1.74, 0.07);                                     // neck
-cx(engine, 0.092, 0.8, mat.exh, 0.97, 1.74, 0.07);                                    // muffler runs east
-cx(engine, 0.098, 0.025, M(0xb9b4a3, 0.5, 0.4), 1.385, 1.74, 0.07);                  // pale end cap
-strut(engine, [0.95, 0.0, 0.2], [0.95, 1.64, 0.2], 0.022, mat.rust);                  // rusty post under the muffler
+const gr = grp('Exhaust riser');
+add(gr, cyl(0.062, 0.84, 18), mat.exh, 0.43, 1.3, 0.07);                          // riser
+add(gr, new THREE.SphereGeometry(0.075, 18, 14), mat.exh, 0.43, 1.74, 0.07);     // elbow
+const gm = grp('Muffler');
+cx(gm, 0.06, 0.12, mat.exh, 0.5, 1.74, 0.07);                                     // neck
+cx(gm, 0.092, 0.8, mat.exh, 0.97, 1.74, 0.07);                                    // muffler runs east
+cx(gm, 0.098, 0.025, M(0xb9b4a3, 0.5, 0.4), 1.385, 1.74, 0.07);                  // pale end cap
+strut(grp('Muffler post'), [0.95, 0.0, 0.2], [0.95, 1.64, 0.2], 0.022, mat.rust);                  // rusty post under the muffler
 add(engine, box(0.05, 0.06, 0.12), mat.rust, 0.95, 1.65, 0.12);
 
 // east water plumbing: pipe along the top of the head, pipe across the block, big front housing, red spin-on filter
@@ -186,8 +206,6 @@ cz(engine, 0.085, 0.26, mat.dark, -0.34, 0.342, 0.31);                          
 cz(engine, 0.055, 0.1, mat.steel, -0.34, 0.342, 0.5);
 add(engine, box(0.12, 0.2, 0.23), mat.red, -0.31, 0.09, -0.19);                        // red oil filter housing
 cx(engine, 0.045, 0.02, M(0xc9a44a, 0.3, 0.5), -0.375, 0.09, -0.19);
-hose(engine, [[-0.31, 0.27, -0.46], [-0.33, 0.25, -0.2], [-0.33, 0.27, 0.1], [-0.31, 0.2, 0.25]], 0.03, mat.rubber);            // big lower coolant hose
-hose(engine, [[-0.33, 1.15, 0.42], [-0.35, 1.05, 0.49], [-0.34, 0.6, 0.52], [-0.31, 0.2, 0.56], [-0.2, 0.0, 0.62]], 0.028, mat.rubber); // tall black hose down to the flywheel housing
 hose(engine, [[-0.3, 1.0, -0.02], [-0.33, 0.95, 0.08], [-0.33, 0.85, 0.2], [-0.3, 0.8, 0.22]], 0.007, M(0x5d8bb5, 0.5, 0.1));        // blue line
 
 // ---------- north end: front cover and pulleys; south end: flywheel housing ----------
@@ -228,6 +246,55 @@ if (shot) {
   const go = (n) => { const [p, t] = views[n]; persp.position.set(...p); controls.target.set(...t); controls.update(); };
   go('iso');
   document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => go(b.dataset.v)));
+  // ---------- Edit mode: pick a part, drag it or nudge it, copy the list of changes ----------
+  const ed = document.getElementById('ed'), edName = document.getElementById('edName'), edOff = document.getElementById('edOff'), edOut = document.getElementById('edOut');
+  const edBtn = document.createElement('button'); edBtn.textContent = 'Edit'; document.getElementById('bar').appendChild(edBtn);
+  const tc = new THREE.TransformControls(persp, renderer.domElement); tc.setTranslationSnap(0.001); tc.setSize(1.6); scene.add(tc);
+  tc.addEventListener('dragging-changed', (e) => { controls.enabled = !e.value; });
+  tc.addEventListener('objectChange', () => changed());
+  // put each group's origin at the centre of its parts, so the drag arrows appear on the part; the offset is the position minus that home
+  for (const k in parts) { const g = parts[k], c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()); g.children.forEach((ch) => ch.position.sub(c)); g.position.copy(c); g.userData.home = c.clone(); }
+  const off = (g) => g.position.clone().sub(g.userData.home);
+  const KEY = 'engine_offsets_v1', mm = (v) => (v >= 0 ? '+' : '') + Math.round(v * 1000);
+  let sel = null, on = false, step = 0.001, hl = null;
+  try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in saved) if (parts[k]) parts[k].position.copy(parts[k].userData.home).add(new THREE.Vector3(...saved[k])); } catch (e) {}
+  function listing() { const rows = []; for (const k in parts) { const p = off(parts[k]); if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 0.0005) rows.push(`${k}: x ${mm(p.x)} mm, y ${mm(p.y)} mm, z ${mm(p.z)} mm`); }
+    return rows.length ? 'Offsets from the current model (x east+, y up+, z south+):\n' + rows.join('\n') : ''; }
+  function changed() {
+    if (sel) { const p = off(sel); edOff.textContent = `x ${mm(p.x)} mm, y ${mm(p.y)} mm, z ${mm(p.z)} mm  (x east+, y up+, z south+)`; }
+    edOut.value = listing(); if (hl) hl.update();
+    try { const o = {}; for (const k in parts) { const p = off(parts[k]); if (p.lengthSq() > 1e-10) o[k] = [p.x, p.y, p.z]; } localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function pick(g) {
+    if (hl) { scene.remove(hl); hl = null; }
+    sel = g;
+    if (!g) { tc.detach(); edName.textContent = 'Edit mode: click a part'; edOff.textContent = 'Drag the arrows, or nudge with the buttons. Arrow keys: west/east, north/south; PageUp/PageDown: up/down. Shift = 10 mm.'; return; }
+    hl = new THREE.BoxHelper(g, 0xffd23f); scene.add(hl); tc.attach(g); edName.textContent = g.userData.part; changed();
+  }
+  edBtn.addEventListener('click', () => { on = !on; edBtn.classList.toggle('on', on); ed.style.display = on ? 'block' : 'none'; if (!on) pick(null); else changed(); });
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+  const inTC = (o) => { for (; o; o = o.parent) if (o === tc) return true; return false; };
+  renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, tc.axis !== null]; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!on || !down) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]), onGizmo = down[2]; down = null;
+    if (moved > 5 || onGizmo) return;
+    ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, persp);
+    const hit = ray.intersectObjects(scene.children.filter((o) => o !== hl && o !== tc), true).find((h) => h.object.type === 'Mesh' && !inTC(h.object));
+    let g = null; if (hit) for (let o = hit.object; o; o = o.parent) if (o.userData.part) { g = o; break; }
+    pick(g);
+  });
+  const nudge = (axis, sign, big) => { if (!sel) return; sel.position[axis] += sign * step * (big ? 10 : 1); changed(); };
+  ed.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => nudge(b.dataset.n[0], b.dataset.n[1] === '+' ? 1 : -1, false)));
+  document.getElementById('edStep').addEventListener('click', (e) => { step = step === 0.001 ? 0.01 : 0.001; e.target.textContent = 'step ' + (step === 0.001 ? '1' : '10') + ' mm'; });
+  document.getElementById('edRes').addEventListener('click', () => { if (sel) { sel.position.copy(sel.userData.home); changed(); } });
+  document.getElementById('edResAll').addEventListener('click', () => { for (const k in parts) parts[k].position.copy(parts[k].userData.home); changed(); });
+  document.getElementById('edCopy').addEventListener('click', (e) => { const t = listing(); edOut.select(); try { navigator.clipboard.writeText(t).catch(() => {}); document.execCommand('copy'); } catch (er) {} e.target.textContent = t ? 'Copied (also selected in the box)' : 'Nothing moved yet'; setTimeout(() => { e.target.textContent = 'Copy changes'; }, 1800); });
+  addEventListener('keydown', (e) => {
+    if (!on || !sel || e.target.tagName === 'TEXTAREA') return;
+    const k = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['z', -1], ArrowDown: ['z', 1], PageUp: ['y', 1], PageDown: ['y', -1] }[e.key];
+    if (k) { e.preventDefault(); nudge(k[0], k[1], e.shiftKey); }
+  });
+  changed();
   window.__go = go; window.__ready = true;
   (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
 }
