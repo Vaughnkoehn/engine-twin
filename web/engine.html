@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engine Twin: NT 855 engine only</title>
+<style>
+  html,body{margin:0;height:100%;background:#cfd8e0;font:14px/1.4 system-ui,sans-serif;color:#1d2328;overflow:hidden}
+  #stage{position:fixed;inset:0}
+  .bar{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
+  .bar button{border:1px solid #8a959e;background:#f4f6f7;color:#1d2328;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+  .bar button:active{background:#dfe5e9}
+  .note{position:fixed;left:12px;top:10px;background:rgba(255,255,255,.85);border-radius:8px;padding:6px 10px;max-width:420px}
+</style></head><body>
+<div id="stage"></div>
+<div class="note">Cummins NT 855, engine only, real size (block about 1.14 m). Drag to orbit, scroll to zoom, right drag to pan.</div>
+<div class="bar" id="bar">
+  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// Engine-local coordinates in metres: x east, z south (the engine faces north, -z), y up, y = 0 at the bottom of the oil pan,
+// z = 0 at the middle of the block. West photo scale 500 px/m (u -> z = (u - 753.5)/500, v -> y = (1058 - v)/500).
+const Q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Q.get('shot') ? 1 : Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfd8e0);
+scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x8a6a4a, 0.7));
+const sun = new THREE.DirectionalLight(0xfff1dc, 0.8); sun.position.set(-4, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 20 }); scene.add(sun);
+
+const M = (color, rough = 0.7, metal = 0.1, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: rough, metalness: metal }, extra));
+const mat = {
+  paint: M(0xbdb18a, 0.85, 0.05), paintLt: M(0xcdc29d, 0.85, 0.05), dark: M(0x6f6a56, 0.9, 0.1), black: M(0x1b1b1b, 0.6, 0.3), steel: M(0x7d7f82, 0.45, 0.75),
+  zinc: M(0xc9cdd0, 0.35, 0.8), intake: M(0x9d9275, 0.75, 0.15), exh: M(0x3b2a22, 0.8, 0.4), rust: M(0x7a4a30, 0.95, 0.2), red: M(0xb23a2c, 0.5, 0.2),
+  grey: M(0x9aa3aa, 0.6, 0.25), deck: M(0x3a3631, 0.85, 0.3), floor: M(0x9a7857, 1, 0), white: M(0xe9e7de, 0.7, 0), rubber: M(0x161616, 0.8, 0.1),
+};
+const add = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const cyl = (r, h, s = 28, r2) => new THREE.CylinderGeometry(r2 ?? r, r, h, s);
+const _up = new THREE.Vector3(0, 1, 0);
+const strut = (p, a, b, r, m) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A); const o = add(p, cyl(r, d.length(), 10), m); o.position.copy(A.clone().add(B).multiplyScalar(0.5)); o.quaternion.setFromUnitVectors(_up, d.normalize()); return o; };
+const hose = (p, pts, r, m) => add(p, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 48, r, 8, false), m);
+// cylinder with its axis along z / x
+const cz = (p, r, len, m, x, y, z) => { const o = add(p, cyl(r, len), m, x, y, z); o.rotation.x = Math.PI / 2; return o; };
+const cx = (p, r, len, m, x, y, z) => { const o = add(p, cyl(r, len), m, x, y, z); o.rotation.z = Math.PI / 2; return o; };
+// extrude a (z, y) outline sideways (along x) from x0, going toward the side given by dir (-1 west, +1 east)
+function sideCast(pts, y0, x0, depth, dir, m, smooth = 2) {
+  for (let k = 0; k < smooth; k++) { const o = []; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length];
+    o.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]); } pts = o; }
+  const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y - y0)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 4 });
+  g.rotateY(-Math.PI / 2);                    // shape x -> z, depth -> -x
+  const o = add(engine, g, m, x0, y0, 0); if (dir > 0) { o.scale.x = -1; o.material = m.clone(); o.material.side = THREE.DoubleSide; } return o;
+}
+
+// ---------- ground and a piece of stand ----------
+const floor = add(scene, new THREE.PlaneGeometry(40, 40), mat.floor, 0, -0.07, 0); floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
+add(scene, box(1.3, 0.06, 2.6), mat.deck, 0, -0.03, 0.05);   // stand deck
+
+const engine = new THREE.Group(); scene.add(engine);
+const Wz = (u) => (u - 753.5) / 500, Wy = (v) => (1058 - v) / 500;   // west photo pixels to engine metres
+
+// ---------- core: pan, block, heads, rocker cover ----------
+add(engine, box(0.46, 0.2, 0.92), mat.dark, 0, 0.1, 0.05);                     // oil pan
+add(engine, box(0.5, 0.05, 0.98), mat.dark, 0, 0.215, 0.04);                   // pan rail
+add(engine, box(0.56, 0.62, 1.14), mat.paint, 0, 0.51, 0);                     // block
+add(engine, box(0.6, 0.03, 1.16), mat.paintLt, 0, 0.83, 0);                    // head gasket ledge
+add(engine, box(0.5, 0.25, 1.08), mat.paint, 0, 0.955, 0);                     // cylinder heads
+for (let i = 1; i < 6; i++) { const z = -0.495 + i * 0.165;                        // seams between the six heads
+  add(engine, box(0.512, 0.25, 0.008), mat.dark, 0, 0.955, z); }
+add(engine, box(0.4, 0.045, 1.0), mat.paintLt, 0, 1.1, 0);                     // rocker cover
+add(engine, box(0.3, 0.012, 0.9), mat.dark, 0, 1.13, 0);
+for (let i = 0; i < 6; i++) { const z = -0.4125 + i * 0.165;                       // six ignition coils on top
+  add(engine, cyl(0.045, 0.05, 18), mat.black, -0.1, 1.16, z);
+  add(engine, cyl(0.02, 0.03, 12), mat.steel, -0.1, 1.2, z); }
+add(engine, box(0.1, 0.012, 1.0), mat.black, -0.17, 1.135, 0);                  // cable tray
+// block side plates, drain bosses and ledge
+for (const sx of [-1, 1]) {
+  add(engine, box(0.01, 0.08, 1.14), mat.dark, sx * 0.282, 0.82, 0);
+  for (const [z, w, h, y] of [[-0.35, 0.2, 0.14, 0.45], [-0.05, 0.16, 0.12, 0.62], [0.4, 0.2, 0.2, 0.58]]) add(engine, box(0.008, h, w), mat.paintLt, sx * 0.283, y, z);
+}
+// vertical grime streaks on the west face
+{ const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.clearRect(0, 0, 1024, 512);
+  g.fillStyle = 'rgba(60,40,20,0.3)'; for (let i = 0; i < 14; i++) g.fillRect(40 + i * 70 + (i % 3) * 11, 0, 5 + (i % 4) * 4, 330 + (i * 37) % 160);
+  g.fillStyle = 'rgba(40,30,20,0.22)'; g.fillRect(0, 470, 1024, 42);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  const d = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  d.position.set(-0.2835, 0.55, 0); d.rotation.y = -Math.PI / 2; engine.add(d); }
+
+// ---------- west side: intake manifold, outline traced from the owner's red marks ----------
+{ const px = [[180,358],[255,362],[266,330],[268,250],[275,222],[330,208],[400,215],[455,215],[510,228],[535,290],[565,350],[595,392],[640,372],[645,340],[630,290],[630,250],[660,222],[700,212],[745,225],[850,230],[940,238],[925,285],[922,320],[945,350],[975,372],[1050,358],[1055,330],[1050,270],[1030,210],[985,155],[925,115],[880,98],[700,95],[660,98],[640,114],[540,115],[522,98],[440,88],[290,80],[230,115],[185,160],[158,215],[150,270],[165,330]];
+  const pts = px.map(([x, y]) => [-0.455 + (x - 150) / 905 * 0.855, 1.114 - (y - 80) / 315 * 0.272]);   // spans u 526..955 and v 501..637 of the west photo
+  sideCast(pts, 0.8, -0.25, 0.14, -1, mat.intake);
+  for (const [x, y, r] of [[215, 170, 0.022], [405, 185, 0.016], [745, 185, 0.016], [880, 155, 0.022]]) {
+    const z = -0.455 + (x - 150) / 905 * 0.855, yy = 1.114 - (y - 80) / 315 * 0.272; cx(engine, r, 0.012, mat.dark, -0.395, yy, z); }
+}
+// air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
+add(engine, cyl(0.17, 0.3, 40), mat.zinc, 0, 1.43, -0.17);
+add(engine, cyl(0.175, 0.02, 40), mat.steel, 0, 1.585, -0.17);
+add(engine, cyl(0.085, 0.14, 24), mat.dark, 0, 1.2, -0.17);
+add(engine, cyl(0.04, 0.1, 16), mat.steel, 0.0, 1.29, -0.17);
+hose(engine, [[0.0, 1.31, -0.25], [0.0, 1.36, -0.45], [-0.03, 1.36, -0.7], [-0.03, 1.2, -0.95]], 0.024, M(0xb8312a, 0.6, 0.1));   // red gas hose, heads north to the tower
+
+// ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
+{ const E = (u, v) => [(461 - u) / 540, 0.614 + (815 - v) / 540];
+  const poly = [[190,640],[300,630],[330,645],[420,640],[450,628],[520,628],[560,660],[640,650],[690,655],[690,690],[650,715],[560,720],[190,715],[180,680]].map(([u, v]) => E(u, v));
+  sideCast(poly, 0.76, 0.25, 0.14, 1, mat.exh);
+  for (let i = 0; i < 6; i++) { const z = -0.4125 + i * 0.165; cx(engine, 0.05, 0.05, mat.exh, 0.255, 0.86, z); }
+}
+cx(engine, 0.065, 0.1, mat.exh, 0.4, 0.88, 0.0);
+add(engine, cyl(0.062, 0.84, 18), mat.exh, 0.43, 1.3, 0.07);                          // riser
+add(engine, new THREE.SphereGeometry(0.075, 18, 14), mat.exh, 0.43, 1.74, 0.07);     // elbow
+cx(engine, 0.06, 0.12, mat.exh, 0.5, 1.74, 0.07);                                     // neck
+cx(engine, 0.092, 0.8, mat.exh, 0.97, 1.74, 0.07);                                    // muffler runs east
+cx(engine, 0.098, 0.025, M(0xb9b4a3, 0.5, 0.4), 1.385, 1.74, 0.07);                  // pale end cap
+strut(engine, [0.95, 0.0, 0.2], [0.95, 1.64, 0.2], 0.022, mat.rust);                  // rusty post under the muffler
+add(engine, box(0.05, 0.06, 0.12), mat.rust, 0.95, 1.65, 0.12);
+
+// east water plumbing: pipe along the top of the head, pipe across the block, big front housing, red spin-on filter
+cz(engine, 0.04, 0.95, mat.paintLt, 0.3, 1.04, 0.05);
+cz(engine, 0.035, 0.7, mat.paintLt, 0.3, 0.52, 0.2); cz(engine, 0.04, 0.05, mat.rubber, 0.3, 0.52, 0.55);
+cz(engine, 0.1, 0.25, mat.paint, 0.18, 0.56, -0.72);                                  // water pump housing at the north end
+add(engine, cyl(0.05, 0.2, 18), mat.red, 0.33, 0.12, 0.38);                           // red oil filter
+add(engine, cyl(0.014, 0.03, 10), mat.zinc, 0.33, 0.235, 0.38);
+
+// ---------- west face: instrument panel, CD200, junction box, starter, oil filter housing ----------
+add(engine, box(0.03, 0.27, 0.5), mat.black, -0.298, 0.65, 0.245);                    // black panel
+add(engine, box(0.03, 0.12, 0.3), mat.black, -0.298, 0.5, 0.5);                       // panel tail
+const gauges = [];
+function dial(label, z, max, unit) {
+  const g = new THREE.Group(); g.position.set(-0.322, 0.728, z); g.rotation.y = -Math.PI / 2; engine.add(g);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d');
+  k.fillStyle = '#efece0'; k.beginPath(); k.arc(64, 64, 62, 0, 7); k.fill(); k.strokeStyle = '#222'; k.fillStyle = '#222'; k.lineWidth = 2;
+  for (let i = 0; i <= 10; i++) { const a = 2.36 - i * 0.472; k.beginPath(); k.moveTo(64 - Math.sin(a) * 50, 64 - Math.cos(a) * 50); k.lineTo(64 - Math.sin(a) * 58, 64 - Math.cos(a) * 58); k.stroke(); }
+  k.font = 'bold 18px sans-serif'; k.textAlign = 'center'; k.fillText(label, 64, 96); k.font = '12px sans-serif'; k.fillText(unit, 64, 112);
+  add(g, cyl(0.036, 0.025, 28), M(0x888a8c, 0.3, 0.9)).rotation.x = Math.PI / 2;
+  const f = new THREE.Mesh(new THREE.CircleGeometry(0.031, 28), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); f.position.z = 0.014; g.add(f);
+  const pivot = new THREE.Group(); pivot.position.z = 0.02; g.add(pivot);
+  const n = new THREE.Mesh(box(0.003, 0.027, 0.002), new THREE.MeshBasicMaterial({ color: 0xc0281c })); n.position.y = 0.012; pivot.add(n);
+  gauges.push({ pivot, max });
+}
+dial('OIL', 0.053, 80, 'psi'); dial('WATER', 0.125, 250, 'F'); dial('VOLTS', 0.196, 16, 'V'); dial('RPM', 0.268, 2000, 'rpm');
+add(engine, box(0.07, 0.15, 0.235), mat.grey, -0.345, 0.595, 0.26);                  // Altronic CD200
+{ const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#d9d3b4'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#222'; g.font = 'bold 34px sans-serif'; g.fillText('ALTRONIC', 22, 55);
+  g.font = '15px sans-serif'; g.fillText('CD200  PROGRAMMABLE IGNITION', 14, 90);
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+  lab.position.set(-0.3815, 0.6, 0.26); lab.rotation.y = -Math.PI / 2; engine.add(lab); }
+add(engine, box(0.08, 0.27, 0.23), M(0x23282b, 0.5, 0.2), -0.34, 0.614, -0.175);       // junction box
+add(engine, box(0.012, 0.23, 0.19), M(0x7f94a0, 0.2, 0.1, { transparent: true, opacity: 0.5 }), -0.384, 0.614, -0.175); // clear front
+cz(engine, 0.085, 0.26, mat.dark, -0.34, 0.342, 0.31);                                // starter
+cz(engine, 0.055, 0.1, mat.steel, -0.34, 0.342, 0.5);
+add(engine, box(0.12, 0.2, 0.23), mat.red, -0.31, 0.09, -0.19);                        // red oil filter housing
+cx(engine, 0.045, 0.02, M(0xc9a44a, 0.3, 0.5), -0.375, 0.09, -0.19);
+hose(engine, [[-0.31, 0.27, -0.46], [-0.33, 0.25, -0.2], [-0.33, 0.27, 0.1], [-0.31, 0.2, 0.25]], 0.03, mat.rubber);            // big lower coolant hose
+hose(engine, [[-0.33, 1.15, 0.42], [-0.35, 1.05, 0.49], [-0.34, 0.6, 0.52], [-0.31, 0.2, 0.56], [-0.2, 0.0, 0.62]], 0.028, mat.rubber); // tall black hose down to the flywheel housing
+hose(engine, [[-0.3, 1.0, -0.02], [-0.33, 0.95, 0.08], [-0.33, 0.85, 0.2], [-0.3, 0.8, 0.22]], 0.007, M(0x5d8bb5, 0.5, 0.1));        // blue line
+
+// ---------- north end: front cover and pulleys; south end: flywheel housing ----------
+add(engine, box(0.5, 0.5, 0.07), mat.paint, 0, 0.5, -0.605);                            // front cover
+cz(engine, 0.12, 0.08, mat.dark, 0, 0.45, -0.68);                                       // crank pulley
+cz(engine, 0.085, 0.07, mat.dark, -0.12, 0.63, -0.8);                                    // double groove pulleys on the west
+cz(engine, 0.065, 0.06, mat.dark, -0.12, 0.63, -0.86);
+cz(engine, 0.04, 0.3, mat.steel, -0.12, 0.63, -0.72);
+add(engine, box(0.2, 0.2, 0.16), mat.paintLt, -0.08, 0.63, -0.66);
+cz(engine, 0.3, 0.23, mat.paint, 0, 0.42, 0.68);                                         // flywheel housing
+cz(engine, 0.27, 0.03, M(0xb59a68, 0.5, 0.5), 0, 0.42, 0.81);                            // flange face
+add(engine, box(0.1, 0.5, 0.18), mat.paintLt, -0.33, 0.37, 0.68);                       // square flange on the west side
+add(engine, box(0.01, 0.2, 0.1), M(0x2a2a28, 0.9, 0.2), -0.385, 0.44, 0.68);             // its pocket
+cz(engine, 0.05, 0.2, mat.steel, 0, 0.42, 0.93);                                         // output stub
+
+// ---------- gauge movement, views, loop ----------
+let rpm = 1250;
+function needle() { const f = [45 / 80, 190 / 250, 13.8 / 16, rpm / 2000]; gauges.forEach((g, i) => { g.pivot.rotation.z = 2.36 - f[i] * 4.72; }); }
+needle();
+const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]] };
+const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
+const shot = Q.get('shot');                                            // ?shot=west or east: orthographic, pixel for pixel with the photos
+let camera = persp, controls = null;
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); persp.aspect = w / h; persp.updateProjectionMatrix(); }
+size(); addEventListener('resize', size);
+if (shot) {
+  const W = innerWidth, H = innerHeight;
+  const cfg = shot === 'west' ? { l: -753.5 / 500, t: 1058 / 500, s: 500, dir: -1 } : { l: -461 / 540, t: (815 - 0.0) / 540 + 0.614, s: 540, dir: 1 };
+  const o = new THREE.OrthographicCamera(cfg.l, cfg.l + W / cfg.s, cfg.t, cfg.t - H / cfg.s, 0.1, 50);
+  o.position.set(cfg.dir * 6, 0, 0); o.up.set(0, 1, 0); o.lookAt(0, 0, 0); o.position.y = 0; o.lookAt(0, 0, 0); camera = o;
+  document.getElementById('bar').style.display = 'none'; document.querySelector('.note').style.display = 'none';
+  scene.background = null; renderer.setClearColor(0x000000, 0); floor.visible = false;
+  sun.position.set(cfg.dir * 5, 6, 2);
+  window.__ready = true;
+  renderer.render(scene, camera);
+} else {
+  controls = new THREE.OrbitControls(persp, renderer.domElement); controls.enableDamping = true; controls.target.set(0, 0.7, 0);
+  const go = (n) => { const [p, t] = views[n]; persp.position.set(...p); controls.target.set(...t); controls.update(); };
+  go('iso');
+  document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => go(b.dataset.v)));
+  window.__go = go; window.__ready = true;
+  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+}
+</script></body></html>
