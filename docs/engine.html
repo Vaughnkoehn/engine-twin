@@ -159,7 +159,8 @@ const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on 
 const gac = grp('Air cleaner and mixer');
 add(gac, cyl(0.17, 0.33, 40), mat.zinc, ax, 1.395, -0.17);
 add(gac, cyl(0.175, 0.02, 40), mat.steel, ax, 1.57, -0.17);
-add(gac, cyl(0.085, 0.1, 24), mat.dark, ax, 1.18, -0.17);
+add(gac, box(0.15, 0.1, 0.15), mat.dark, ax, 1.18, -0.17);                        // square throttle body / gas valve (owner)
+add(gac, box(0.17, 0.012, 0.17), mat.dark, ax, 1.236, -0.17);                       // its top flange under the air cleaner
 add(gac, cyl(0.04, 0.06, 16), mat.steel, ax, 1.23, -0.17);
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
