@@ -115,7 +115,15 @@ const Wz = (u) => (u - 753.5) / 500, Wy = (v) => (1058 - v) / 500;   // west pho
   brace(-0.485, 0.05, 0.245, yt); brace(0.245, 0.05, -0.485, yt);                                 // X bracing
   add(gr2, box(xr - xl, yTop - yt, dp), mat.paint, xc, (yTop + yt) / 2, zc);                                      // tank box
   add(gr2, box(0.47, 0.2, 0.01), rustDark, xc, (yTop + yt) / 2 - 0.01, zc - dp / 2 - 0.004);                     // dark rusty plate on the north face
-  cx(gr2, 0.055, 0.02, mat.white, xl - 0.01, yTop - 0.15, zc);                                                     // round sight gauge on the west face
+  // coolant LEVEL GAUGE on the west face (owner): white square mounting plate with a round dial (E to F) and a needle
+  { const gy = yTop - 0.15, c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d');
+    k.fillStyle = '#f2f0e6'; k.beginPath(); k.arc(64, 64, 62, 0, 7); k.fill(); k.strokeStyle = '#222'; k.fillStyle = '#222'; k.lineWidth = 3;
+    for (let i = 0; i <= 8; i++) { const a = 2.4 - i * 0.6; k.beginPath(); k.moveTo(64 - Math.sin(a) * 46, 64 - Math.cos(a) * 46); k.lineTo(64 - Math.sin(a) * 58, 64 - Math.cos(a) * 58); k.stroke(); }
+    k.font = 'bold 22px sans-serif'; k.textAlign = 'center'; k.fillText('E', 30, 100); k.fillText('F', 98, 100); k.font = 'bold 15px sans-serif'; k.fillText('LEVEL', 64, 92);
+    k.strokeStyle = '#b3241a'; k.lineWidth = 5; k.beginPath(); k.moveTo(64, 64); k.lineTo(64 + 38, 64 - 22); k.stroke();
+    add(gr2, box(0.016, 0.14, 0.14), mat.white, xl - 0.008, gy, zc);                                                  // square mounting plate
+    add(gr2, cyl(0.058, 0.014, 28), mat.zinc, xl - 0.022, gy, zc).rotation.z = Math.PI / 2;                           // bezel
+    const f = new THREE.Mesh(new THREE.CircleGeometry(0.05, 28), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); f.position.set(xl - 0.0295, gy, zc); f.rotation.y = -Math.PI / 2; gr2.add(f); }
   add(gr2, cyl(0.03, 0.07, 16), mat.zinc, xc, yTop + 0.035, zc);                               // fill neck on the top, west end
   add(gr2, cyl(0.042, 0.02, 16), mat.zinc, xc, yTop + 0.08, zc);                                      // its cap
 }
