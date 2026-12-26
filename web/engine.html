@@ -114,18 +114,19 @@ for (const sx of [-1, 1]) {
   const coilBody = M(0x1d2a4a, 0.45, 0.35), strap = M(0xc4c8cc, 0.3, 0.85);
   for (const z of [-0.406, -0.318, -0.057, 0.026, 0.11, 0.194]) {   // two north of the air cleaner, four south (west photo)
     const cy = yp + 0.036;
-    cx(engine, 0.036, 0.14, coilBody, xc - 0.01, cy, z);                    // round coil can, axis east-west
-    cx(engine, 0.0377, 0.022, strap, xc - 0.01, cy, z);                    // clamp strap
-    cx(engine, 0.012, 0.03, mat.black, xc + 0.08, cy, z);                // terminal boot on the east end
-    add(engine, box(0.04, 0.008, 0.024), mat.intake, xc - 0.01, yp + 0.004, z);   // mounting foot under the can
+    cx(engine, 0.036, 0.14, coilBody, xc + 0.02, cy, z);                    // round coil can, axis east-west
+    cx(engine, 0.0377, 0.022, strap, xc + 0.02, cy, z);                    // clamp strap
+    cx(engine, 0.012, 0.03, mat.black, xc + 0.11, cy, z);                // terminal boot on the east end
+    add(engine, box(0.04, 0.008, 0.024), mat.intake, xc + 0.02, yp + 0.004, z);   // mounting foot under the can
   }
 }
 // air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
-add(engine, cyl(0.17, 0.3, 40), mat.zinc, 0, 1.43, -0.17);
-add(engine, cyl(0.175, 0.02, 40), mat.steel, 0, 1.585, -0.17);
-add(engine, cyl(0.085, 0.14, 24), mat.dark, 0, 1.2, -0.17);
-add(engine, cyl(0.04, 0.1, 16), mat.steel, 0.0, 1.29, -0.17);
-hose(engine, [[0.0, 1.31, -0.25], [0.0, 1.36, -0.45], [-0.03, 1.36, -0.7], [-0.03, 1.2, -0.95]], 0.024, M(0xb8312a, 0.6, 0.1));   // red gas hose, heads north to the tower
+const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on the intake centreline (about 15 mm east of it)
+add(engine, cyl(0.17, 0.33, 40), mat.zinc, ax, 1.395, -0.17);
+add(engine, cyl(0.175, 0.02, 40), mat.steel, ax, 1.57, -0.17);
+add(engine, cyl(0.085, 0.1, 24), mat.dark, ax, 1.18, -0.17);
+add(engine, cyl(0.04, 0.06, 16), mat.steel, ax, 1.23, -0.17);
+hose(engine, [[ax, 1.25, -0.25], [-0.2, 1.3, -0.45], [-0.1, 1.33, -0.7], [-0.03, 1.2, -0.95]], 0.024, M(0xb8312a, 0.6, 0.1));   // red gas hose, heads north to the tower
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
 { const E = (u, v) => [(461 - u) / 540, 0.614 + (815 - v) / 540];
