@@ -117,8 +117,8 @@ const Wz = (u) => (u - 753.5) / 500, Wy = (v) => (1058 - v) / 500;   // west pho
   add(gr2, box(xr - xl, yTop - yt, dp), mat.paint, xc, (yTop + yt) / 2, zc);                                      // tank box
   add(gr2, box(0.47, 0.2, 0.01), rustDark, xc, (yTop + yt) / 2 - 0.01, zc - dp / 2 - 0.004);                     // dark rusty plate on the north face
   cx(gr2, 0.055, 0.02, mat.white, xl - 0.01, yTop - 0.15, zc);                                                     // round sight gauge on the west face
-  add(gr2, cyl(0.03, 0.07, 16), mat.zinc, xl + 0.06, yTop + 0.035, zc - 0.05);                               // fill neck on the top, west end
-  add(gr2, cyl(0.042, 0.02, 16), mat.zinc, xl + 0.06, yTop + 0.08, zc - 0.05);                                      // its cap
+  add(gr2, cyl(0.03, 0.07, 16), mat.zinc, xc, yTop + 0.035, zc);                               // fill neck on the top, west end
+  add(gr2, cyl(0.042, 0.02, 16), mat.zinc, xc, yTop + 0.08, zc);                                      // its cap
 }
 
 // ---------- core: pan, block, heads, rocker cover ----------
