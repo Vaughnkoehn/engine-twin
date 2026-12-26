@@ -24,7 +24,7 @@
   <div class="g"><button id="edStep">step 1 mm</button><button id="edRes">reset part</button><button id="edResAll">reset all</button></div>
   <button id="edCopy" style="width:100%">Copy changes</button><textarea id="edOut" readonly placeholder="Moved parts will be listed here"></textarea></div>
 <div class="bar" id="bar">
-  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button><button data-v="meter">Meter</button>
+  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button><button data-v="meter">Meter</button><button data-v="tee">Pipe end</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -447,15 +447,18 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
   const zf3 = zm1 - FT / 2, zf4 = zm1 - FT * 1.5;                                           // meter flange, pipe flange
   fl(zf3); fl(zf4);
   const zp = zm1 - FT * 2;
-  cz(wm, R, L2, pipeM, px, py, zp - L2 / 2);                                                // 6 ft on
-  add(wm, new THREE.RingGeometry(R * 0.82, R, 32), M(0x1b1512, 1, 0), px, py, zp - L2 - 0.001).rotation.y = Math.PI;   // dark open end
+  const RV = 0.23, zv = zp - L2 - RV, yTop = -0.55 + 0.914;                                  // vertical pipe: r 0.23, centre one radius past the end of the 6 ft run, about 3 ft (0.914 m) above the ground (y -0.55)
+  cz(wm, R, L2 + RV, pipeM, px, py, zp - (L2 + RV) / 2);                                    // 6 ft on, tees into the side of the vertical pipe (end hidden inside it)
+  add(wm, cyl(RV, yTop + 0.9, 36), pipeM, px, (yTop - 0.9) / 2, zv);                        // big brown pipe, goes down into the ground and sticks up 3 ft
+  add(wm, cyl(RV + 0.012, 0.02, 36), flM, px, yTop + 0.01, zv);                             // rim at the top
+  add(wm, cyl(RV - 0.02, 0.012, 36), M(0x1b1512, 1, 0), px, yTop + 0.001, zv);              // dark open top
 }
 
 // ---------- gauge movement, views, loop ----------
 let rpm = 1250;
 function needle() { const f = [45 / 80, 190 / 250, 13.8 / 16, rpm / 2000]; gauges.forEach((g, i) => { g.pivot.rotation.z = 2.36 - f[i] * 4.72; }); }
 needle();
-const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]], meter: [[-2.6, 1.0, -3.4], [-0.12, -0.2, -2.8]] };
+const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]], meter: [[-2.6, 1.0, -3.4], [-0.12, -0.2, -2.8]], tee: [[-2.4, 0.8, -6.6], [-0.12, -0.2, -5.0]] };
 const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
 const shot = Q.get('shot');                                            // ?shot=west or east: orthographic, pixel for pixel with the photos
 let camera = persp, controls = null;
