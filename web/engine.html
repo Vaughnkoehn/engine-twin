@@ -312,20 +312,20 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
 // ---------- driveline (4 ft) and right angle gearhead: FIRST PASS from the site model's layout, to be refined from the owner's photos ----------
 { const dx = -0.12, dy = 0.364, gd = grp('Driveline'), rustLt = M(0x93593a, 0.95, 0.2), blue = M(0x2f5f8f, 0.7, 0.2);
   // two real U-joints: companion flange, flange yoke (ears east and west), cross, shaft yoke (ears up and down), then the tube. dir = +1 toward the shaft.
+  const castM = M(0x4f3a2e, 0.95, 0.3), rustShaft = M(0x8a4a35, 0.95, 0.2), tubeM = M(0x47525c, 0.8, 0.3);   // colours from the owner's driveline photo (dark rusty cast, rusty thin shaft, grey-blue tube)
   const ujoint = (zc, dir, fl = 0.08) => {
     cz(gd, fl, 0.03, mat.steel, dx, dy, zc - dir * 0.10);                                             // companion flange disc
-    add(gd, box(0.11, 0.11, 0.04), mat.rust, dx, dy, zc - dir * 0.055);                               // flange yoke base
-    for (const sx of [-1, 1]) add(gd, box(0.02, 0.09, 0.085), mat.rust, dx + sx * 0.045, dy, zc - dir * 0.0175);   // flange yoke ears (east/west)
-    add(gd, box(0.11, 0.11, 0.04), rustLt, dx, dy, zc + dir * 0.055);                                 // shaft yoke base
-    for (const sy of [-1, 1]) add(gd, box(0.09, 0.02, 0.085), rustLt, dx, dy + sy * 0.045, zc + dir * 0.0175);      // shaft yoke ears (up/down)
+    cz(gd, 0.052, 0.05, castM, dx, dy, zc - dir * 0.06); cz(gd, 0.052, 0.05, castM, dx, dy, zc + dir * 0.06);   // round cast yoke bodies (flange side, shaft side)
+    for (const sx of [-1, 1]) { const e = add(gd, new THREE.SphereGeometry(0.05, 18, 14), castM, dx + sx * 0.035, dy, zc - dir * 0.025); e.scale.set(0.55, 1, 1.35);   // flange yoke ear lobes (east/west)
+      cx(gd, 0.026, 0.03, mat.steel, dx + sx * 0.07, dy, zc); }                                       // bearing caps
+    for (const sy of [-1, 1]) { const e = add(gd, new THREE.SphereGeometry(0.05, 18, 14), castM, dx, dy + sy * 0.035, zc + dir * 0.025); e.scale.set(1, 0.55, 1.35);   // shaft yoke ear lobes (up/down)
+      add(gd, cyl(0.026, 0.03, 16), mat.steel, dx, dy + sy * 0.07, zc); }
     cx(gd, 0.011, 0.12, mat.steel, dx, dy, zc); add(gd, cyl(0.011, 0.12, 10), mat.steel, dx, dy, zc);  // cross pins
-    add(gd, box(0.03, 0.03, 0.03), mat.steel, dx, dy, zc);                                            // cross centre
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; cz(gd, 0.008, 0.045, mat.steel, dx + Math.cos(a) * 0.057, dy + Math.sin(a) * 0.057, zc - dir * 0.10); } };   // flange bolts
   const zA = 1.145, zB = 2.195;                                                                          // cross centres: engine end (flange face z 1.03) and gearbox end (flange face z 2.31)
   ujoint(zA, 1); ujoint(zB, -1);
-  cz(gd, 0.045, zB - zA - 0.15, mat.steel, dx, dy, (zA + zB) / 2);                                      // shaft tube, ends in the two shaft yokes
-  cz(gd, 0.05, 0.03, mat.steel, dx, dy, zA + 0.085); cz(gd, 0.05, 0.03, mat.steel, dx, dy, zB - 0.085);   // welded yoke collars
-  add(gd, box(0.018, 0.14, 0.15), rustLt, dx, dy, 1.64);
+  cz(gd, 0.03, 0.30, rustShaft, dx, dy, 1.37);                                                           // thin rusty slip shaft on the engine side (z 1.22 to 1.52)
+  cz(gd, 0.06, 0.60, tubeM, dx, dy, 1.82); cz(gd, 0.065, 0.02, mat.steel, dx, dy, 1.53);                 // thick grey-blue tube toward the gearbox (z 1.52 to 2.12) with a lip ring at its end
   // GEARHEAD rebuilt from the owner's well photo (Dec 26): pale blue-grey, domed top, neck band, tapered input nose, square side pad, flared base.
   // Scale is a GUESS, about 340 px/m from the 55 gal drum behind it (no ruler in the photo): 1.06 m tall, 0.47 m body, 0.58 m base flange. Input axis is 0.444 m above the base.
   const gb = grp('Gearbox'), gx = dx, gz = 2.84, g0 = -0.08, pale = M(0xa9b6ba, 0.85, 0.1);                           // base bottom y -0.08, sits on a frame (owner draws it next)
