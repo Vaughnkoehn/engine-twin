@@ -238,8 +238,8 @@ const gm = grp('Muffler');
 cx(gm, 0.06, 0.12, mat.exh, 0.30, 1.74, -0.03);                                     // neck
 cx(gm, 0.092, 0.8, mat.exh, 0.77, 1.74, -0.03);                                    // muffler runs east
 cx(gm, 0.098, 0.025, M(0xb9b4a3, 0.5, 0.4), 1.185, 1.74, -0.03);                  // pale end cap
-strut(grp('Muffler post'), [0.75, 0.0, 0.1], [0.75, 1.64, 0.1], 0.022, mat.rust);                  // rusty post under the muffler
-add(engine, box(0.05, 0.06, 0.12), mat.rust, 0.75, 1.65, 0.02);
+strut(grp('Muffler post'), [1.12, 0.0, -0.03], [1.12, 1.64, -0.03], 0.022, mat.rust);                  // rusty post under the muffler
+add(engine, box(0.05, 0.06, 0.12), mat.rust, 1.12, 1.65, -0.03);
 
 // east water plumbing: pipe along the top of the head, pipe across the block, big front housing, red spin-on filter
 cz(engine, 0.04, 0.95, mat.paintLt, 0.02, 1.04, 0.05);
