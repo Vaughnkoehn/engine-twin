@@ -13,7 +13,7 @@
 <div id="stage"></div>
 <div class="note">Cummins NT 855, engine only, real size (block about 1.14 m). Drag to orbit, scroll to zoom, right drag to pan.</div>
 <div class="bar" id="bar">
-  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button>
+  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -98,18 +98,17 @@ for (const sx of [-1, 1]) {
 
 // ---------- west side: intake manifold, outline taken from the owner's blue marks (extracted from his image) ----------
 { const pts = [[-0.4688, 0.9051], [-0.4557, 0.8689], [-0.438, 0.8417], [-0.4155, 0.8345], [-0.4127, 0.8436], [-0.4053, 0.8436], [-0.4015, 0.8363], [-0.3903, 0.8363], [-0.3707, 0.8508], [-0.3633, 0.8644], [-0.3464, 0.9359], [-0.3493, 0.9449], [-0.3577, 0.954], [-0.3577, 0.9639], [-0.3352, 0.9829], [-0.3212, 0.9893], [-0.2988, 0.9938], [-0.2549, 0.9938], [-0.2456, 0.9865], [-0.2344, 0.9875], [-0.2316, 0.982], [-0.2176, 0.9829], [-0.2139, 0.9865], [-0.1971, 0.9838], [-0.1896, 0.9938], [-0.1812, 0.9974], [-0.1224, 0.9938], [-0.0897, 0.9784], [-0.0785, 0.9684], [-0.0785, 0.954], [-0.0897, 0.9413], [-0.0831, 0.9286], [-0.071, 0.8743], [-0.0635, 0.8571], [-0.0458, 0.8408], [-0.0355, 0.839], [-0.0318, 0.8517], [-0.0224, 0.8526], [-0.0187, 0.8481], [-0.0187, 0.8399], [-0.0122, 0.8399], [0.0065, 0.8517], [0.0177, 0.8725], [0.0186, 0.8879], [0.0308, 0.9422], [0.028, 0.9503], [0.0186, 0.9585], [0.0186, 0.9657], [0.0326, 0.9793], [0.0513, 0.9911], [0.0784, 1.0001], [0.2586, 1.0001], [0.2726, 0.9965], [0.3044, 0.9721], [0.3044, 0.963], [0.2941, 0.9467], [0.2941, 0.9395], [0.2997, 0.9268], [0.3118, 0.8734], [0.3212, 0.858], [0.3286, 0.8499], [0.3398, 0.8445], [0.3538, 0.8417], [0.3548, 0.8517], [0.3632, 0.8526], [0.3688, 0.8417], [0.3763, 0.8417], [0.3949, 0.8535], [0.4024, 0.8626], [0.4089, 0.8861], [0.4089, 0.8979], [0.4136, 0.9087], [0.4164, 0.9395], [0.4071, 0.9938], [0.3931, 1.0318], [0.3763, 1.0544], [0.3389, 1.0861], [0.3025, 1.1042], [0.2698, 1.1123], [0.2651, 1.116], [0.2642, 1.1214], [0.1932, 1.1214], [0.1251, 1.1178], [0.0448, 1.1187], [0.013, 1.1123], [-0.0309, 1.1114], [-0.085, 1.1123], [-0.0915, 1.1151], [-0.2932, 1.1142], [-0.3418, 1.1078], [-0.3521, 1.0988], [-0.3987, 1.0761], [-0.4314, 1.049], [-0.4482, 1.0264], [-0.466, 0.982], [-0.4688, 0.9675]];   // (z, y) engine metres
-  // The casting body is thick (0.14 m). The mounting flanges at the leg ends are only 1/4 in thick plates on the head, so the outline is
-  // split: body above the flange zone, and one thin plate per leg end.
-  const ymin = Math.min(...pts.map((p) => p[1])), ylim = ymin + 0.042;
-  sideCast(clipY(pts, ylim, true), 0.8, -0.25, 0.14, -1, mat.intake, 1);
-  const low = pts.filter((p) => p[1] < ylim).map((p) => p[0]).sort((a, b) => a - b), zones = []; let zs = low[0];
-  for (let i = 1; i <= low.length; i++) if (i === low.length || low[i] - low[i - 1] > 0.04) { zones.push([zs - 0.001, low[i - 1] + 0.001]); zs = low[i]; }
-  for (const [za, zb] of zones) { let f = clipY(pts, ylim, false); f = clipZ(f, za, true); f = clipZ(f, zb, false);
-    if (f.length > 2) sideCast(f, 0.8, -0.25, 0.0048, -1, mat.intake, 1, 0.0008); }                                   // 6.4 mm plate
+  // Casting body is thick (0.14 m). Each leg end has a thin (1/4 in = 6.4 mm) mounting flange, wider than the leg tube, with two side ears
+  // and a slot at the tip. The tube outlines are the owner's red marks on the part picture (inside the line = tube, outside = flange).
+  const yb = 0.9712, tubes = [[[0.4052, 0.8807], [0.3977, 0.868], [0.3828, 0.8635], [0.3791, 0.8598], [0.3445, 0.8589], [0.3398, 0.8607], [0.3249, 0.8843], [0.3184, 0.9051], [0.3174, 0.9187], [0.3221, 0.9322], [0.3212, 0.9485], [0.3184, 0.9549], [0.3062, 0.9657], [0.3062, 0.9712], [0.4136, 0.9712], [0.4136, 0.9331], [0.408, 0.906], [0.408, 0.8879]], [[-0.0794, 0.9648], [-0.071, 0.9567], [-0.0673, 0.9458], [-0.0673, 0.9404], [-0.0729, 0.935], [-0.0747, 0.9286], [-0.0738, 0.9051], [-0.0626, 0.868], [-0.0449, 0.8535], [-0.014, 0.8517], [-0.0066, 0.8544], [0.014, 0.877], [0.014, 0.9277], [0.0093, 0.944], [0.0149, 0.9594], [0.0214, 0.9666], [0.0214, 0.9712], [-0.0794, 0.9712]], [[-0.4576, 0.8752], [-0.4389, 0.858], [-0.4258, 0.8526], [-0.3941, 0.8544], [-0.3801, 0.8626], [-0.3726, 0.8698], [-0.3679, 0.8879], [-0.367, 0.9241], [-0.3717, 0.9341], [-0.3717, 0.9449], [-0.367, 0.954], [-0.3549, 0.9612], [-0.3549, 0.9712], [-0.4697, 0.9712], [-0.4697, 0.9331], [-0.4678, 0.906], [-0.4622, 0.8843]]], zones = [[0.1988, 0.4229], [-0.1373, 0.0681], [-0.4921, -0.2867]];
+  sideCast(clipY(pts, yb, true), 0.8, -0.25, 0.14, -1, mat.intake, 1);                       // bar and lower casting
+  for (const t of tubes) sideCast(t, 0.8, -0.25, 0.14, -1, mat.intake, 0);                  // the three leg tubes
+  for (const [za, zb] of zones) { let f = clipY(pts, yb, false); f = clipZ(f, za, true); f = clipZ(f, zb, false);
+    if (f.length > 2) sideCast(f, 0.8, -0.25, 0.0048, -1, mat.intake, 1, 0.0008); }          // 6.4 mm flange plates
   const face = -0.395, bolt = M(0x6f6a56, 0.6, 0.5);
   for (const [z, y, r] of [[-0.3979, 1.0426, 0.02], [0.2678, 1.0614, 0.02]]) { cx(engine, r, 0.016, mat.intake, face - 0.006, y, z); cx(engine, r * 0.55, 0.004, mat.dark, face - 0.016, y, z); }       // round plugs at each end
   for (const [z, y, r] of [[-0.2128, 1.0286, 0.013], [0.1248, 1.0272, 0.013], [-0.0417, 1.0473, 0.011]]) { cx(engine, r, 0.014, mat.intake, face - 0.005, y, z); cx(engine, r * 0.45, 0.004, mat.black, face - 0.014, y, z); }       // small bosses and the keyhole boss
-  for (const [z, y, r] of [[-0.4003, 0.8575, 0.014], [-0.0229, 0.8551, 0.014], [0.3545, 0.8528, 0.014]]) { cx(engine, r, 0.02, bolt, -0.268, y, z); }                                                                              // flange bolts at the leg ends
+  for (const [z, y] of [[0.3594, 0.8544], [0.4061, 0.9431], [0.3062, 0.9422], [-0.0262, 0.8517], [0.028, 0.9404], [-0.0775, 0.9404], [-0.4081, 0.8499], [-0.3567, 0.9377], [-0.4622, 0.9422]]) { cx(engine, 0.011, 0.016, bolt, -0.264, y, z); cx(engine, 0.0055, 0.004, mat.black, -0.274, y, z); }   // three bolts per flange: two ears and the slot                                                                              // flange bolts at the leg ends
   // top face (from a reference picture of the same casting, so the shape is trusted less than the outline): flat pad with two rectangular
   // gas and air openings and a raised bar between them
   const z0 = -0.4697, L = 0.8861, yt = 1.1223;
@@ -198,7 +197,7 @@ cz(engine, 0.05, 0.2, mat.steel, 0, 0.364, 0.93);                               
 let rpm = 1250;
 function needle() { const f = [45 / 80, 190 / 250, 13.8 / 16, rpm / 2000]; gauges.forEach((g, i) => { g.pivot.rotation.z = 2.36 - f[i] * 4.72; }); }
 needle();
-const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]] };
+const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]] };
 const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
 const shot = Q.get('shot');                                            // ?shot=west or east: orthographic, pixel for pixel with the photos
 let camera = persp, controls = null;
