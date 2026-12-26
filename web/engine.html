@@ -151,9 +151,9 @@ for (const sx of [-1, 1]) {
 // throttle cable handle (owner's west and south photos): a rusty round knob on a small rusty bracket at the south end of the coil plate, west of the intake
 { const rust = M(0x6b4a33, 0.9, 0.2), gt = grp('Throttle handle');
   add(gt, box(0.11, 0.006, 0.03), rust, -0.395, 1.1214 + 0.0153, 0.267);              // shelf on the plate edge
-  add(gt, box(0.08, 0.08, 0.01), rust, -0.41, 1.1214 + 0.0183 + 0.04, 0.267);         // bracket plate
-  cz(gt, 0.03, 0.045, rust, -0.427, 1.165, 0.292);                                  // knob, axis north-south
-  cz(gt, 0.012, 0.047, mat.dark, -0.427, 1.165, 0.294); }
+  add(gt, box(0.08, 0.09, 0.01), rust, -0.41, 1.1848, 0.267);         // bracket plate
+  cz(gt, 0.03, 0.045, rust, -0.427, 1.1915, 0.292);                                  // knob, axis north-south
+  cz(gt, 0.012, 0.047, mat.dark, -0.427, 1.1915, 0.294); }
 // air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
 const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on the intake centreline (about 15 mm east of it)
 const gac = grp('Air cleaner and mixer');
@@ -170,6 +170,14 @@ roundFlange(fb0, fb1);                                                          
 add(gac, cyl(0.06, fl0 - fb1, 28), mat.dark, ax, (fb1 + fl0) / 2, -0.17);           // lower round body, between the two flanges (same diameter as the upper one)
 roundFlange(fl0, fl1);
 add(gac, cyl(0.06, 1.25 - fl1, 28), mat.dark, ax, (fl1 + 1.25) / 2, -0.17);         // upper round body into the air cleaner (can bottom 1.23)
+// throttle lever (owner): centred between the two flanges and on the round, a rod sticks about 1/2 in out the west side, the lever stands up about 2 in,
+// and the cable runs straight from the lever top to the throttle cable handle (the cable is about 3/4 of the way up the coils)
+{ const yL = (fb1 + fl0) / 2, xr = ax - 0.06 - 0.0127, yTopL = yL + 0.0508, yCab = 1.1915, gl = grp('Throttle lever'), gcb = grp('Throttle cable');
+  cx(gl, 0.004, 0.02, mat.steel, ax - 0.06 - 0.0027, yL, -0.17);                                // rod through the body, 1/2 in out the west side
+  add(gl, box(0.004, 0.0588, 0.014), mat.steel, xr - 0.002, (yL - 0.008 + yTopL) / 2, -0.17);   // lever, about 2 in tall above the rod
+  cx(gl, 0.007, 0.004, mat.steel, xr - 0.0045, yL, -0.17);                                       // nut on the rod end
+  cx(gl, 0.003, 0.014, mat.steel, xr - 0.008, yCab, -0.17);                                      // pin where the cable attaches, about 1/3 of the way up the coils
+  strut(gcb, [xr - 0.012, yCab, -0.17], [-0.427, yCab, 0.2695], 0.003, mat.black); }
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
 { const E = (u, v) => [(461 - u) / 540, 0.614 + (815 - v) / 540];
