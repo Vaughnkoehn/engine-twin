@@ -160,13 +160,15 @@ const gac = grp('Air cleaner and mixer');
 add(gac, cyl(0.17, 0.33, 40), mat.zinc, ax, 1.395, -0.17);
 add(gac, cyl(0.175, 0.02, 40), mat.steel, ax, 1.57, -0.17);
 // throttle body stack (owner): round up to the angle iron top level (1.1708), a square flange about 1/2 in (12.7 mm) thick, then round again into the air cleaner
-const fl0 = 1.1907, fl1 = 1.2034;                                                   // flange moved up: 12.7 mm thick, y 1.1907 to 1.2034
-add(gac, cyl(0.06, fl0 - 1.1338, 28), mat.dark, ax, (1.1338 + fl0) / 2, -0.17);   // lower round body, plate top up to the flange (same diameter as the upper one)
-{ const w = 0.15, r = 0.025, h = w / 2, sh = new THREE.Shape();                       // square flange with rounded corners
+const fl0 = 1.1907, fl1 = 1.2034, fb0 = 1.1338, fb1 = 1.1465;                       // upper flange y 1.1907 to 1.2034; bottom flange (on the plate) y 1.1338 to 1.1465, both 12.7 mm thick
+const roundFlange = (y0, y1) => { const w = 0.15, r = 0.025, h = w / 2, sh = new THREE.Shape();                       // square flange with rounded corners
   sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.absarc(h - r, -h + r, r, -Math.PI / 2, 0); sh.lineTo(h, h - r); sh.absarc(h - r, h - r, r, 0, Math.PI / 2);
   sh.lineTo(-h + r, h); sh.absarc(-h + r, h - r, r, Math.PI / 2, Math.PI); sh.lineTo(-h, -h + r); sh.absarc(-h + r, -h + r, r, Math.PI, 1.5 * Math.PI);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: fl1 - fl0, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -(fl1 - fl0) / 2); g.rotateX(-Math.PI / 2);
-  add(gac, g, mat.dark, ax, (fl0 + fl1) / 2, -0.17); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -(y1 - y0) / 2); g.rotateX(-Math.PI / 2);
+  add(gac, g, mat.dark, ax, (y0 + y1) / 2, -0.17); };
+roundFlange(fb0, fb1);                                                                // flange where the throttle body bolts to the engine
+add(gac, cyl(0.06, fl0 - fb1, 28), mat.dark, ax, (fb1 + fl0) / 2, -0.17);           // lower round body, between the two flanges (same diameter as the upper one)
+roundFlange(fl0, fl1);
 add(gac, cyl(0.06, 1.25 - fl1, 28), mat.dark, ax, (fl1 + 1.25) / 2, -0.17);         // upper round body into the air cleaner (can bottom 1.23)
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
