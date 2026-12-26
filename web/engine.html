@@ -53,11 +53,11 @@ function clipPoly(pts, keep, cut) { const out = []; for (let i = 0; i < pts.leng
 const clipY = (pts, y, above) => clipPoly(pts, (p) => above ? p[1] >= y : p[1] <= y, (p, q) => { const t = (y - p[1]) / (q[1] - p[1]); return [p[0] + t * (q[0] - p[0]), y]; });
 const clipZ = (pts, z, above) => clipPoly(pts, (p) => above ? p[0] >= z : p[0] <= z, (p, q) => { const t = (z - p[0]) / (q[0] - p[0]); return [z, p[1] + t * (q[1] - p[1])]; });
 // extrude a (z, y) outline sideways (along x) from x0, going toward the side given by dir (-1 west, +1 east)
-function sideCast(pts, y0, x0, depth, dir, m, smooth = 2, bv = 0.01) {
+function sideCast(pts, y0, x0, depth, dir, m, smooth = 2, bv = 0.016) {
   for (let k = 0; k < smooth; k++) { const o = []; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length];
     o.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]); } pts = o; }
   const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y - y0)));
-  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 2, curveSegments: 4 });
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 5, curveSegments: 6 });
   g.rotateY(-Math.PI / 2);                    // shape x -> z, depth -> -x
   const o = add(engine, g, m, x0, y0, 0); if (dir > 0) { o.scale.x = -1; o.material = m.clone(); o.material.side = THREE.DoubleSide; } return o;
 }
@@ -101,21 +101,21 @@ for (const sx of [-1, 1]) {
   // Casting body is thick (0.14 m). Each leg end has a thin (1/4 in = 6.4 mm) mounting flange, wider than the leg tube, with two side ears
   // and a slot at the tip. The tube outlines are the owner's red marks on the part picture (inside the line = tube, outside = flange).
   const yb = 0.9712, tubes = [[[0.4052, 0.8807], [0.3977, 0.868], [0.3828, 0.8635], [0.3791, 0.8598], [0.3445, 0.8589], [0.3398, 0.8607], [0.3249, 0.8843], [0.3184, 0.9051], [0.3174, 0.9187], [0.3221, 0.9322], [0.3212, 0.9485], [0.3184, 0.9549], [0.3062, 0.9657], [0.3062, 0.9712], [0.4136, 0.9712], [0.4136, 0.9331], [0.408, 0.906], [0.408, 0.8879]], [[-0.0794, 0.9648], [-0.071, 0.9567], [-0.0673, 0.9458], [-0.0673, 0.9404], [-0.0729, 0.935], [-0.0747, 0.9286], [-0.0738, 0.9051], [-0.0626, 0.868], [-0.0449, 0.8535], [-0.014, 0.8517], [-0.0066, 0.8544], [0.014, 0.877], [0.014, 0.9277], [0.0093, 0.944], [0.0149, 0.9594], [0.0214, 0.9666], [0.0214, 0.9712], [-0.0794, 0.9712]], [[-0.4576, 0.8752], [-0.4389, 0.858], [-0.4258, 0.8526], [-0.3941, 0.8544], [-0.3801, 0.8626], [-0.3726, 0.8698], [-0.3679, 0.8879], [-0.367, 0.9241], [-0.3717, 0.9341], [-0.3717, 0.9449], [-0.367, 0.954], [-0.3549, 0.9612], [-0.3549, 0.9712], [-0.4697, 0.9712], [-0.4697, 0.9331], [-0.4678, 0.906], [-0.4622, 0.8843]]], zones = [[0.1988, 0.4229], [-0.1373, 0.0681], [-0.4921, -0.2867]];
-  sideCast(clipY(pts, yb, true), 0.8, -0.25, 0.14, -1, mat.intake, 1);                       // bar and lower casting
-  for (const t of tubes) sideCast(t, 0.8, -0.25, 0.14, -1, mat.intake, 0);                  // the three leg tubes
+  sideCast(clipY(pts, yb, true), 0.8, -0.25, 0.084, -1, mat.intake, 2);                       // bar and lower casting
+  for (const t of tubes) sideCast(t, 0.8, -0.25, 0.084, -1, mat.intake, 1);                  // the three leg tubes
   for (const [za, zb] of zones) { let f = clipY(pts, yb, false); f = clipZ(f, za, true); f = clipZ(f, zb, false);
     if (f.length > 2) sideCast(f, 0.8, -0.25, 0.0048, -1, mat.intake, 1, 0.0008); }          // 6.4 mm flange plates
-  const face = -0.395, bolt = M(0x6f6a56, 0.6, 0.5);
+  const face = -0.35, bolt = M(0x6f6a56, 0.6, 0.5);
   for (const [z, y, r] of [[-0.3979, 1.0426, 0.02], [0.2678, 1.0614, 0.02]]) { cx(engine, r, 0.016, mat.intake, face - 0.006, y, z); cx(engine, r * 0.55, 0.004, mat.dark, face - 0.016, y, z); }       // round plugs at each end
   for (const [z, y, r] of [[-0.2128, 1.0286, 0.013], [0.1248, 1.0272, 0.013], [-0.0417, 1.0473, 0.011]]) { cx(engine, r, 0.014, mat.intake, face - 0.005, y, z); cx(engine, r * 0.45, 0.004, mat.black, face - 0.014, y, z); }       // small bosses and the keyhole boss
   for (const [z, y] of [[0.3594, 0.8544], [0.4061, 0.9431], [0.3062, 0.9422], [-0.0262, 0.8517], [0.028, 0.9404], [-0.0775, 0.9404], [-0.4081, 0.8499], [-0.3567, 0.9377], [-0.4622, 0.9422]]) { cx(engine, 0.011, 0.016, bolt, -0.264, y, z); cx(engine, 0.0055, 0.004, mat.black, -0.274, y, z); }   // three bolts per flange: two ears and the slot                                                                              // flange bolts at the leg ends
   // top face (from a reference picture of the same casting, so the shape is trusted less than the outline): flat pad with two rectangular
   // gas and air openings and a raised bar between them
   const z0 = -0.4697, L = 0.8861, yt = 1.1223;
-  add(engine, box(0.12, 0.012, L * 0.74), mat.intake, -0.32, yt + 0.003, z0 + L * 0.5);
+  add(engine, box(0.085, 0.012, L * 0.74), mat.intake, -0.3, yt + 0.003, z0 + L * 0.5);
   for (const [a, b] of [[0.16, 0.37], [0.59, 0.81]]) {
-    add(engine, box(0.075, 0.014, L * (b - a)), mat.black, -0.32, yt + 0.006, z0 + L * (a + b) / 2);
-    for (const dz of [-0.46, 0.46]) for (const dx of [-0.045, 0.045]) add(engine, cyl(0.006, 0.016, 8), bolt, -0.32 + dx, yt + 0.008, z0 + L * (a + b) / 2 + dz * L * (b - a));
+    add(engine, box(0.055, 0.014, L * (b - a)), mat.black, -0.3, yt + 0.006, z0 + L * (a + b) / 2);
+    for (const dz of [-0.46, 0.46]) for (const dx of [-0.032, 0.032]) add(engine, cyl(0.006, 0.016, 8), bolt, -0.3 + dx, yt + 0.008, z0 + L * (a + b) / 2 + dz * L * (b - a));
   }
 }
 // air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
