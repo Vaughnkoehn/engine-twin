@@ -132,7 +132,7 @@ add(engine, box(0.05, 0.06, 0.12), mat.rust, 0.95, 1.65, 0.12);
 // east water plumbing: pipe along the top of the head, pipe across the block, big front housing, red spin-on filter
 cz(engine, 0.04, 0.95, mat.paintLt, 0.3, 1.04, 0.05);
 cz(engine, 0.035, 0.7, mat.paintLt, 0.3, 0.52, 0.2); cz(engine, 0.04, 0.05, mat.rubber, 0.3, 0.52, 0.55);
-cz(engine, 0.1, 0.25, mat.paint, 0.18, 0.56, -0.72);                                  // water pump housing at the north end
+cz(engine, 0.1, 0.22, mat.paint, 0.18, 0.56, -0.69);                                  // water pump housing at the north end
 add(engine, cyl(0.05, 0.2, 18), mat.red, 0.33, 0.12, 0.38);                           // red oil filter
 add(engine, cyl(0.014, 0.03, 10), mat.zinc, 0.33, 0.235, 0.38);
 
@@ -171,16 +171,16 @@ hose(engine, [[-0.3, 1.0, -0.02], [-0.33, 0.95, 0.08], [-0.33, 0.85, 0.2], [-0.3
 
 // ---------- north end: front cover and pulleys; south end: flywheel housing ----------
 add(engine, box(0.5, 0.5, 0.07), mat.paint, 0, 0.5, -0.605);                            // front cover
-cz(engine, 0.12, 0.08, mat.dark, 0, 0.45, -0.68);                                       // crank pulley
-cz(engine, 0.085, 0.07, mat.dark, -0.12, 0.63, -0.8);                                    // double groove pulleys on the west
-cz(engine, 0.065, 0.06, mat.dark, -0.12, 0.63, -0.86);
-cz(engine, 0.04, 0.3, mat.steel, -0.12, 0.63, -0.72);
+cz(engine, 0.12, 0.08, mat.dark, 0, 0.364, -0.68);                                       // crank pulley
+cz(engine, 0.085, 0.07, mat.dark, -0.12, 0.63, -0.72);                                    // double groove pulleys on the west
+cz(engine, 0.065, 0.06, mat.dark, -0.12, 0.63, -0.775);
+cz(engine, 0.04, 0.24, mat.steel, -0.12, 0.63, -0.68);
 add(engine, box(0.2, 0.2, 0.16), mat.paintLt, -0.08, 0.63, -0.66);
-cz(engine, 0.3, 0.23, mat.paint, 0, 0.42, 0.68);                                         // flywheel housing
-cz(engine, 0.27, 0.03, M(0xb59a68, 0.5, 0.5), 0, 0.42, 0.81);                            // flange face
-add(engine, box(0.1, 0.5, 0.18), mat.paintLt, -0.33, 0.37, 0.68);                       // square flange on the west side
+cz(engine, 0.2825, 0.23, mat.paint, 0, 0.364, 0.68);                                         // flywheel housing
+cz(engine, 0.255, 0.03, M(0xb59a68, 0.5, 0.5), 0, 0.364, 0.81);                            // flange face
+add(engine, box(0.1, 0.5, 0.18), mat.paintLt, -0.33, 0.364, 0.68);                       // square flange on the west side
 add(engine, box(0.01, 0.2, 0.1), M(0x2a2a28, 0.9, 0.2), -0.385, 0.44, 0.68);             // its pocket
-cz(engine, 0.05, 0.2, mat.steel, 0, 0.42, 0.93);                                         // output stub
+cz(engine, 0.05, 0.2, mat.steel, 0, 0.364, 0.93);                                         // output stub
 
 // ---------- gauge movement, views, loop ----------
 let rpm = 1250;
