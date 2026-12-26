@@ -150,10 +150,10 @@ for (const sx of [-1, 1]) {
 }
 // throttle cable handle (owner's west and south photos): a rusty round knob on a small rusty bracket at the south end of the coil plate, west of the intake
 { const rust = M(0x6b4a33, 0.9, 0.2), gt = grp('Throttle handle');
-  add(gt, box(0.11, 0.006, 0.03), rust, -0.395, 1.1214 + 0.0153, 0.267);              // shelf on the plate edge
-  add(gt, box(0.08, 0.09, 0.01), rust, -0.41, 1.1848, 0.267);         // bracket plate
-  cz(gt, 0.03, 0.045, rust, -0.427, 1.1915, 0.292);                                  // knob, axis north-south
-  cz(gt, 0.012, 0.047, mat.dark, -0.427, 1.1915, 0.294); }
+  add(gt, box(0.11, 0.006, 0.03), rust, -0.321, 1.1214 + 0.0153, 0.267);              // shelf on the plate edge
+  add(gt, box(0.08, 0.09, 0.01), rust, -0.336, 1.1848, 0.267);         // bracket plate
+  cz(gt, 0.03, 0.045, rust, -0.353, 1.1915, 0.292);                                  // knob, axis north-south
+  cz(gt, 0.012, 0.047, mat.dark, -0.353, 1.1915, 0.294); }
 // air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
 const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on the intake centreline (about 15 mm east of it)
 const gac = grp('Air cleaner and mixer');
@@ -177,7 +177,7 @@ add(gac, cyl(0.06, 1.29 - fl1, 28), mat.dark, ax, (fl1 + 1.29) / 2, -0.17);     
   add(gl, box(0.004, 0.0588, 0.014), mat.steel, xr - 0.002, (yL - 0.008 + yTopL) / 2, -0.17);   // lever, about 2 in tall above the rod
   cx(gl, 0.007, 0.004, mat.steel, xr - 0.0045, yL, -0.17);                                       // nut on the rod end
   cx(gl, 0.003, 0.014, mat.steel, xr - 0.008, yTopL - 0.004, -0.17);                           // pin at the far (top) end of the lever, where the cable attaches
-  strut(gcb, [xr - 0.012, yTopL - 0.004, -0.17], [-0.427, yCab, 0.2695], 0.003, mat.black); }
+  strut(gcb, [xr - 0.012, yTopL - 0.004, -0.17], [-0.353, yCab, 0.2695], 0.003, mat.black); }
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
 { const E = (u, v) => [(461 - u) / 540, 0.614 + (815 - v) / 540];
@@ -281,7 +281,7 @@ if (shot) {
   // put each group's origin at the centre of its parts, so the drag arrows appear on the part; the offset is the position minus that home
   for (const k in parts) { const g = parts[k], c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()); g.children.forEach((ch) => ch.position.sub(c)); g.position.copy(c); g.userData.home = c.clone(); }
   const off = (g) => g.position.clone().sub(g.userData.home);
-  const KEY = 'engine_offsets_v2', mm = (v) => (v >= 0 ? '+' : '') + Math.round(v * 1000);
+  const KEY = 'engine_offsets_v3', mm = (v) => (v >= 0 ? '+' : '') + Math.round(v * 1000);
   let sel = null, on = false, step = 0.001, hl = null;
   try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in saved) if (parts[k]) parts[k].position.copy(parts[k].userData.home).add(new THREE.Vector3(...saved[k])); } catch (e) {}
   function listing() { const rows = []; for (const k in parts) { const p = off(parts[k]); if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 0.0005) rows.push(`${k}: x ${mm(p.x)} mm, y ${mm(p.y)} mm, z ${mm(p.z)} mm`); }
