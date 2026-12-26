@@ -150,11 +150,11 @@ for (const sx of [-1, 1]) {
 }
 // throttle cable handle (owner's west and south photos): a rusty round knob on a small rusty bracket at the south end of the coil plate, west of the intake
 { const rust = M(0x6b4a33, 0.9, 0.2), gt = grp('Throttle handle');
-  { const bp = [[-0.4470, 1.2697], [-0.3941, 1.2681], [-0.3195, 1.1305], [-0.4487, 1.1257]];   // bracket outline traced by the owner on the south photo (about 1279 px/m, air cleaner can as the ruler)
+  { const bp = [[-0.3754, 1.2622], [-0.3208, 1.2622], [-0.2462, 1.1214], [-0.3754, 1.1214]];   // owner's red outline (south photo, 1279 px/m, 13.4 in air cleaner can as the ruler) with a straight bottom, standing on top of the intake manifold with a 1 in overhang on its west side (manifold west face x -0.35)
     const g = new THREE.ExtrudeGeometry(new THREE.Shape(bp.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.01, bevelEnabled: false }); g.translate(0, 0, -0.005);
     add(gt, g, rust, 0, 0, 0.267); }                                                            // bracket plate, in the x-y plane, 10 mm thick
   // push/pull twist-lock throttle handle (owner's reference picture): chrome threaded barrel through the bracket plate with jam nuts, black twist collar, red knob
-  const hx = -0.353, hy = 1.1915, chrome = M(0xc4c8cc, 0.25, 0.9);
+  const hx = -0.3627, hy = 1.2368, chrome = M(0xc4c8cc, 0.25, 0.9);
   cz(gt, 0.0075, 0.1, chrome, hx, hy, 0.29);                      // threaded barrel, z 0.24 to 0.34
   cz(gt, 0.014, 0.008, mat.black, hx, hy, 0.2545);                // jam nut, north face of the bracket
   cz(gt, 0.014, 0.008, mat.black, hx, hy, 0.2815);                // jam nut, south face of the bracket
@@ -179,12 +179,12 @@ roundFlange(fl0, fl1);
 add(gac, cyl(0.06, 1.29 - fl1, 28), mat.dark, ax, (fl1 + 1.29) / 2, -0.17);         // upper round body into the air cleaner (can bottom 1.23)
 // throttle lever (owner): centred between the two flanges and on the round, a rod sticks about 1/2 in out the west side, the lever stands up about 2 in,
 // and the cable runs straight from the lever top to the throttle cable handle (the cable is about 3/4 of the way up the coils)
-{ const yL = (fb1 + fl0) / 2, xr = -0.36, yTopL = yL + 0.0508, yCab = 1.1915, gl = grp('Throttle lever'), gcb = grp('Throttle cable');
+{ const yL = (fb1 + fl0) / 2, xr = -0.36, yTopL = 1.2408, yCab = 1.2368, gl = grp('Throttle lever'), gcb = grp('Throttle cable');
   cx(gl, 0.004, 0.067, mat.steel, -0.3335, yL, -0.17);                                          // rod through the body, long enough to carry the lever clear of the flanges (flange edge x -0.35)
-  add(gl, box(0.004, 0.0588, 0.014), mat.steel, xr - 0.002, (yL - 0.008 + yTopL) / 2, -0.17);   // lever, about 2 in tall above the rod
+  add(gl, box(0.004, yTopL - yL + 0.008, 0.014), mat.steel, xr - 0.002, (yL - 0.008 + yTopL) / 2, -0.17);   // lever, tall enough that the cable runs level to the handle (about 2.8 in above the rod)
   cx(gl, 0.007, 0.004, mat.steel, xr - 0.0045, yL, -0.17);                                       // nut on the rod end
   cx(gl, 0.003, 0.014, mat.steel, xr - 0.008, yTopL - 0.004, -0.17);                           // pin at the far (top) end of the lever, where the cable attaches
-  { const A = new THREE.Vector3(xr - 0.012, yTopL - 0.004, -0.17), B = new THREE.Vector3(-0.353, yCab, 0.24), D = B.clone().sub(A).normalize(), C = A.clone().addScaledVector(D, 0.07);
+  { const A = new THREE.Vector3(xr - 0.012, yTopL - 0.004, -0.17), B = new THREE.Vector3(-0.3627, yCab, 0.24), D = B.clone().sub(A).normalize(), C = A.clone().addScaledVector(D, 0.07);
     strut(gcb, A.toArray(), C.toArray(), 0.0013, mat.steel);                    // bare inner wire near the lever
     strut(gcb, C.toArray(), B.toArray(), 0.0045, mat.black);                    // black outer sheath
     strut(gcb, C.toArray(), C.clone().addScaledVector(D, 0.012).toArray(), 0.0062, mat.steel); } }   // end ferrule where the sheath stops
