@@ -346,7 +346,7 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
   // WELL PIPE (owner: "run the pipe in and elbow it down the center with a drive line down the center"): the big pipe from under the stand runs on south to the gearhead centre,
   // elbows down through the frame, and the vertical pump drive line runs down the same centre. Pipe size and height are the stand pipe's (r 0.165, y -0.214).
   { const wp = grp('Well pipe'), pipeM = M(0x4b3a30, 0.95, 0.2), py = -0.214;
-    const y1 = -0.214, y2 = -0.325, z1 = 1.06, dz = gz - z1, dy = y2 - y1, L = Math.hypot(dz, dy), th = Math.atan2(dz, dy);   // run drops 0.11 m so the pipe top (y -0.16) clears under the frame flange
+    const y1 = -0.214, y2 = -0.214, z1 = 1.06, dz = gz - z1, dy = y2 - y1, L = Math.hypot(dz, dy), th = Math.atan2(dz, dy);   // level run (owner: the pipe goes straight)
     const tilt = (m) => { m.rotation.x = th; return m; };
     tilt(add(wp, cyl(0.165, L, 32), pipeM, gx, (y1 + y2) / 2, (z1 + gz) / 2));                         // horizontal run, z 1.06 to the gearhead axis (slight slope)
     add(wp, new THREE.SphereGeometry(0.165, 32, 20), pipeM, gx, y2, gz);                                // elbow
