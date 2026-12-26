@@ -311,13 +311,21 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
 
 // ---------- driveline (4 ft) and right angle gearhead: FIRST PASS from the site model's layout, to be refined from the owner's photos ----------
 { const dx = -0.12, dy = 0.364, gd = grp('Driveline'), rustLt = M(0x93593a, 0.95, 0.2), blue = M(0x2f5f8f, 0.7, 0.2);
-  const joint = (zy, zf) => { cz(gd, 0.075, 0.03, mat.steel, dx, dy, zf);                                          // companion flange
-    add(gd, box(0.14, 0.14, 0.06), mat.rust, dx, dy, zy);                                                         // yoke
-    cx(gd, 0.012, 0.15, mat.steel, dx, dy, zy + (zy < 1.6 ? 0.055 : -0.055));                                      // U-joint cross, horizontal pin
-    add(gd, cyl(0.012, 0.15, 10), mat.steel, dx, dy, zy + (zy < 1.6 ? 0.055 : -0.055)); };                         // and vertical pin
-  joint(1.09, 1.045); joint(2.19, 2.235);
-  cz(gd, 0.045, 0.9, mat.steel, dx, dy, 1.64);                                                                      // shaft tube (yoke to yoke about 1.2 m overall)
-  add(gd, box(0.018, 0.14, 0.15), rustLt, dx, dy, 1.64);                                                            // marker band
+  // two real U-joints: companion flange, flange yoke (ears east and west), cross, shaft yoke (ears up and down), then the tube. dir = +1 toward the shaft.
+  const ujoint = (zc, dir, fl = 0.08) => {
+    cz(gd, fl, 0.03, mat.steel, dx, dy, zc - dir * 0.10);                                             // companion flange disc
+    add(gd, box(0.11, 0.11, 0.04), mat.rust, dx, dy, zc - dir * 0.055);                               // flange yoke base
+    for (const sx of [-1, 1]) add(gd, box(0.02, 0.09, 0.085), mat.rust, dx + sx * 0.045, dy, zc - dir * 0.0175);   // flange yoke ears (east/west)
+    add(gd, box(0.11, 0.11, 0.04), rustLt, dx, dy, zc + dir * 0.055);                                 // shaft yoke base
+    for (const sy of [-1, 1]) add(gd, box(0.09, 0.02, 0.085), rustLt, dx, dy + sy * 0.045, zc + dir * 0.0175);      // shaft yoke ears (up/down)
+    cx(gd, 0.011, 0.12, mat.steel, dx, dy, zc); add(gd, cyl(0.011, 0.12, 10), mat.steel, dx, dy, zc);  // cross pins
+    add(gd, box(0.03, 0.03, 0.03), mat.steel, dx, dy, zc);                                            // cross centre
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; cz(gd, 0.008, 0.045, mat.steel, dx + Math.cos(a) * 0.057, dy + Math.sin(a) * 0.057, zc - dir * 0.10); } };   // flange bolts
+  const zA = 1.145, zB = 2.195;                                                                          // cross centres: engine end (flange face z 1.03) and gearbox end (flange face z 2.31)
+  ujoint(zA, 1); ujoint(zB, -1);
+  cz(gd, 0.045, zB - zA - 0.15, mat.steel, dx, dy, (zA + zB) / 2);                                      // shaft tube, ends in the two shaft yokes
+  cz(gd, 0.05, 0.03, mat.steel, dx, dy, zA + 0.085); cz(gd, 0.05, 0.03, mat.steel, dx, dy, zB - 0.085);   // welded yoke collars
+  add(gd, box(0.018, 0.14, 0.15), rustLt, dx, dy, 1.64);
   // GEARHEAD rebuilt from the owner's well photo (Dec 26): pale blue-grey, domed top, neck band, tapered input nose, square side pad, flared base.
   // Scale is a GUESS, about 340 px/m from the 55 gal drum behind it (no ruler in the photo): 1.06 m tall, 0.47 m body, 0.58 m base flange. Input axis is 0.444 m above the base.
   const gb = grp('Gearbox'), gx = dx, gz = 2.84, g0 = -0.08, pale = M(0xa9b6ba, 0.85, 0.1);                           // base bottom y -0.08, sits on a frame (owner draws it next)
@@ -325,9 +333,11 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
   for (let k = 1; k <= 12; k++) { const t = k / 12 * Math.PI / 2; prof.push([0.19 * Math.cos(t), 0.86 + 0.18 * Math.sin(t)]); }
   add(gb, new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(q[0], q[1])), 56), pale, gx, g0, gz);               // body, band and dome in one turned profile
   add(gb, box(0.30, 0.33, 0.1), pale, gx, g0 + 0.45, gz - 0.215);                                                    // square pad on the input side
-  const nose = add(gb, cyl(0.17, 0.28, 36, 0.10), pale, dx, dy, 2.48); nose.rotation.x = Math.PI / 2;                 // tapered input nose, tip toward the engine
-  cz(gb, 0.085, 0.03, mat.steel, dx, dy, 2.325);                                                                    // input companion flange
-  cz(gb, 0.03, 0.08, mat.steel, dx, dy, 2.285);                                                                     // short stub to the driveline flange
+  { const pts = [[0, -0.14]]; for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push([0.105 + 0.07 * Math.pow(1 - u, 2.2), -0.14 + u * 0.28]); } pts.push([0, 0.14]);   // input nose now FLARES OUT gradually toward the engine (r 0.105 at the body to 0.175 at the mouth)
+    const nose = add(gb, new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 40), pale, dx, dy, 2.48); nose.rotation.x = Math.PI / 2;
+    cz(gb, 0.18, 0.02, pale, dx, dy, 2.35); }                                                              // flat lip ring at the mouth
+  cz(gb, 0.08, 0.03, mat.steel, dx, dy, 2.325);                                                                    // input companion flange
+  // (stub removed: the driveline flange now bolts straight to this input flange)
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; add(gb, cyl(0.016, 0.014, 6), mat.steel, gx + Math.cos(a) * 0.262, g0 + 0.072, gz + Math.sin(a) * 0.262); }   // base bolt heads
   for (const [bx, by] of [[0.0, 0.3], [0.0, 0.1]]) { const b2 = add(gb, cyl(0.016, 0.02, 6), mat.steel, gx + 0.235, g0 + by + 0.05, gz + 0.02 + bx); b2.rotation.z = Math.PI / 2; }   // two side bolts, east face
   // GEARHEAD FRAME from the owner's red outline (Dec 26): about 0.57 wide x 0.47 tall (same guessed 340 px/m scale), top at the base bottom (y -0.08), bottom on the ground (y -0.55, matches).
@@ -342,15 +352,43 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
   // WELL PIPE (owner: "run the pipe in and elbow it down the center with a drive line down the center"): the big pipe from under the stand runs on south to the gearhead centre,
   // elbows down through the frame, and the vertical pump drive line runs down the same centre. Pipe size and height are the stand pipe's (r 0.165, y -0.214).
   { const wp = grp('Well pipe'), pipeM = M(0x4b3a30, 0.95, 0.2), py = -0.214;
-    const y1 = -0.325, y2 = -0.325, z1 = 1.06, dz = gz - z1, dy = y2 - y1, L = Math.hypot(dz, dy), th = Math.atan2(dz, dy);   // level run (owner: the pipe goes straight)
-    const tilt = (m) => { m.rotation.x = th; return m; };
-    tilt(add(wp, cyl(0.165, L, 32), pipeM, gx, (y1 + y2) / 2, (z1 + gz) / 2));                         // horizontal run, z 1.06 to the gearhead axis (slight slope)
-    add(wp, new THREE.SphereGeometry(0.165, 32, 20), pipeM, gx, y2, gz);                                // elbow
-    add(wp, cyl(0.165, y2 + 0.55, 32), pipeM, gx, (y2 - 0.55) / 2, gz);                                 // down leg to the ground (inside the pedestal)
-    for (const zf of [2.3, 2.37]) { const t = (zf - z1) / dz; tilt(add(wp, cyl(0.21, 0.035, 36), mat.steel, gx, y1 + t * dy, zf)); }   // flange pair in the run
+    const y1 = -0.325, R = 0.5, z0 = gz - R;                                                              // level run ends at z0, then a long radius bend (R 0.5 = 1.5 pipe diameters) curves down into the ground
+    cz(wp, 0.165, z0 - 1.06, pipeM, gx, y1, (z0 + 1.06) / 2);                                              // horizontal run, z 1.06 to the start of the bend
+    const bend = add(wp, new THREE.TorusGeometry(R, 0.165, 28, 56, Math.PI / 2), pipeM, gx, y1 - R, z0); bend.rotation.y = -Math.PI / 2;   // gradual elbow, vertical (and centred on the gearhead) by the time it is underground
+    // bolted flange joint in the run: two flanges face to face with a gasket and 8 bolts (owner: join the flanges)
+    { const zf = 2.0, t = 0.035;
+      cz(wp, 0.21, t, mat.steel, gx, y1, zf - t / 2); cz(wp, 0.21, t, mat.steel, gx, y1, zf + t / 2); cz(wp, 0.2, 0.004, mat.dark || M(0x222222), gx, y1, zf);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8, bx = gx + Math.cos(a) * 0.185, by = y1 + Math.sin(a) * 0.185;
+        cz(wp, 0.011, 0.1, mat.steel, bx, by, zf); cz(wp, 0.02, 0.016, mat.steel, bx, by, zf - t - 0.008); cz(wp, 0.02, 0.016, mat.steel, bx, by, zf + t + 0.008); } }
     const ds = grp('Well drive line'); add(ds, cyl(0.03, 0.47, 16), mat.steel, gx, -0.315, gz); // vertical shaft from the gearhead base to the ground, inside the elbow and pedestal
 
   }
+}
+
+// ---------- OIL DRIPPER (owner: 55 gal drum on the EAST side, laying flat, with the oil dripper) ----------
+// Pink/rusty drum like the owner's well photo on a white tube stand, east of the driveline and beside the gearhead; line from the low bung (south end) to a T fitting and needle valve low on the gearhead's east side.
+{ const od = grp('Oil dripper'), gx = -0.12, gz = 2.84, g0 = -0.08, dxm = 0.42, dzc = 1.95, dyc = 0.82, R = 0.29, Ln = 0.88;
+  const pink = M(0xb5787a, 0.92, 0.15), pinkD = M(0x8f5555, 0.95, 0.2), white = M(0xe6e8e6, 0.7, 0.1), brass = M(0xb08d3c, 0.4, 0.8), hoseM = M(0x7a4a32, 0.95, 0.1);
+  cz(od, R, Ln, pink, dxm, dyc, dzc);                                                                    // drum body 0.58 dia x 0.88 long, axis north-south
+  for (const dz of [-0.4, -0.13, 0.13, 0.4]) cz(od, R + 0.008, 0.03, pinkD, dxm, dyc, dzc + dz);        // rolling hoops
+  for (const e of [-1, 1]) cz(od, R - 0.01, 0.012, pinkD, dxm, dyc, dzc + e * (Ln / 2 + 0.003));       // end rims
+  const bz = dzc + Ln / 2 + 0.012;                                                                       // south end: two bungs (low one feeds the dripper line)
+  cz(od, 0.03, 0.025, mat.steel, dxm, dyc + 0.2, bz); cz(od, 0.022, 0.03, brass, dxm, dyc - 0.2, bz);
+  // white tube stand: two cradles of four legs with rails under the drum and X braces
+  const tube = (x1, y1, z1, x2, y2, z2) => { const a = new THREE.Vector3(x1, y1, z1), b = new THREE.Vector3(x2, y2, z2), L = a.distanceTo(b);
+    const m = add(od, cyl(0.018, L, 10), white, (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); };
+  const yt = dyc - R - 0.02, yg = -0.55, xe = dxm + 0.2, xw = dxm - 0.2, zn = dzc - 0.3, zs = dzc + 0.3;
+  for (const x of [xw, xe]) for (const z of [zn, zs]) tube(x, yg, z, x, yt, z);                         // legs
+  for (const x of [xw, xe]) tube(x, yt, zn, x, yt, zs);                                                  // long rails under the drum
+  for (const z of [zn, zs]) tube(xw, yt, z, xe, yt, z);                                                  // cross rails
+  for (const x of [xw, xe]) { tube(x, yg + 0.1, zn, x, yt - 0.1, zs); tube(x, yg + 0.1, zs, x, yt - 0.1, zn); }   // X braces
+  // line to the gearhead: from the low bung, hose to a T fitting and needle valve on the gearhead's east side, low
+  const tx = gx + 0.235 + 0.04, ty = g0 + 0.2, tz = gz;
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(dxm, dyc - 0.2, bz + 0.03), new THREE.Vector3(dxm, dyc - 0.34, bz + 0.2), new THREE.Vector3(dxm - 0.05, 0.1, 2.55), new THREE.Vector3(tx + 0.12, ty + 0.12, tz - 0.12), new THREE.Vector3(tx + 0.04, ty + 0.05, tz - 0.03)]);
+  add(od, new THREE.TubeGeometry(curve, 48, 0.011, 8), hoseM);
+  cx(od, 0.016, 0.07, brass, tx, ty, tz); add(od, cyl(0.014, 0.08, 10), brass, tx, ty, tz - 0.0);        // T fitting
+  const nv = add(od, cyl(0.02, 0.05, 10), brass, tx, ty, tz + 0.06); nv.rotation.x = Math.PI / 2;        // needle valve body
+  cx(od, 0.02, 0.012, mat.red, tx, ty, tz + 0.1);                                                        // valve knob
 }
 
 // ---------- gauge movement, views, loop ----------
