@@ -112,10 +112,10 @@ for (const sx of [-1, 1]) {
   const yt = 1.1214, yp = yt + 0.0064, xc = -0.29;
   add(engine, box(0.1, 0.0064, 0.88), mat.intake, xc, yt + 0.0032, -0.027);
   const coilBody = M(0x1d2a4a, 0.45, 0.35), strap = M(0xc4c8cc, 0.3, 0.85);
-  for (let i = 0; i < 6; i++) {
-    const z = -0.4125 + i * 0.165, cy = yp + 0.035;
-    cx(engine, 0.034, 0.14, coilBody, xc - 0.01, cy, z);                    // round coil can, axis east-west
-    cx(engine, 0.0357, 0.022, strap, xc - 0.01, cy, z);                    // clamp strap
+  for (const z of [-0.406, -0.318, -0.057, 0.026, 0.11, 0.194]) {   // two north of the air cleaner, four south (west photo)
+    const cy = yp + 0.036;
+    cx(engine, 0.036, 0.14, coilBody, xc - 0.01, cy, z);                    // round coil can, axis east-west
+    cx(engine, 0.0377, 0.022, strap, xc - 0.01, cy, z);                    // clamp strap
     cx(engine, 0.012, 0.03, mat.black, xc + 0.08, cy, z);                // terminal boot on the east end
     add(engine, box(0.04, 0.008, 0.024), mat.intake, xc - 0.01, yp + 0.004, z);   // mounting foot under the can
   }
