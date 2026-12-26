@@ -335,15 +335,23 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
   { const fr = grp('Gearbox frame'), dk = M(0x76848a, 0.9, 0.15), pm = M(0x6a7277, 0.9, 0.25), fz = gz - 0.04;
     add(fr, box(0.62, 0.04, 0.64), dk, gx, -0.53, fz);                                       // foot
     add(fr, box(0.55, 0.21, 0.57), dk, gx, -0.405, fz);                                      // pedestal block
-    for (const px of [gx - 0.2, gx + 0.2]) for (const oz of [-0.18, -0.05, 0.07, 0.17]) add(fr, box(0.04, 0.22, 0.04), pm, px, -0.19, gz + oz);   // posts under the flange
+    const yf = -0.105, yb = -0.30;                                                                      // underside of the round flange, top of the pedestal
+    add(fr, cyl(0.29, 0.025, 56), dk, gx, yf + 0.0125, gz);                                              // round flange plate, same r 0.29 as the gearhead base
+    const chord = (zo, r) => 2 * Math.sqrt(r * r - zo * zo);
+    for (const [zo, bot] of [[-0.19, -0.18], [-0.06, yb], [0.07, yb]]) add(fr, box(chord(zo, 0.265), yf - bot, 0.05), pm, gx, (yf + bot) / 2, gz + zo);   // flat legs 2 in thick (slim from the west, wide from the south); front one only down to the pipe
+    { const sh = new THREE.Shape(), a0 = -Math.PI / 2 - 0.9, a1 = -Math.PI / 2 + 0.9;                      // back (south) leg: wide curved plate following the gearhead base
+      sh.absarc(0, 0, 0.265, a0, a1, false); sh.absarc(0, 0, 0.215, a1, a0, true); sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: yf - yb, bevelEnabled: false, curveSegments: 24 }); g.rotateX(-Math.PI / 2); add(fr, g, pm, gx, yb, gz); }
   }
   // WELL PIPE (owner: "run the pipe in and elbow it down the center with a drive line down the center"): the big pipe from under the stand runs on south to the gearhead centre,
   // elbows down through the frame, and the vertical pump drive line runs down the same centre. Pipe size and height are the stand pipe's (r 0.165, y -0.214).
   { const wp = grp('Well pipe'), pipeM = M(0x4b3a30, 0.95, 0.2), py = -0.214;
-    cz(wp, 0.165, gz - 1.06, pipeM, gx, py, (gz + 1.06) / 2);                                  // horizontal run, z 1.06 to the gearhead axis
-    add(wp, new THREE.SphereGeometry(0.165, 32, 20), pipeM, gx, py, gz);                        // elbow
-    add(wp, cyl(0.165, 0.34, 32), pipeM, gx, (py - 0.55) / 2, gz);                              // down leg to the ground (inside the pedestal)
-    cz(wp, 0.21, 0.035, mat.steel, gx, py, 2.3); cz(wp, 0.21, 0.035, mat.steel, gx, py, 2.37);  // flange pair in the run
+    const y1 = -0.214, y2 = -0.325, z1 = 1.06, dz = gz - z1, dy = y2 - y1, L = Math.hypot(dz, dy), th = Math.atan2(dz, dy);   // run drops 0.11 m so the pipe top (y -0.16) clears under the frame flange
+    const tilt = (m) => { m.rotation.x = th; return m; };
+    tilt(add(wp, cyl(0.165, L, 32), pipeM, gx, (y1 + y2) / 2, (z1 + gz) / 2));                         // horizontal run, z 1.06 to the gearhead axis (slight slope)
+    add(wp, new THREE.SphereGeometry(0.165, 32, 20), pipeM, gx, y2, gz);                                // elbow
+    add(wp, cyl(0.165, y2 + 0.55, 32), pipeM, gx, (y2 - 0.55) / 2, gz);                                 // down leg to the ground (inside the pedestal)
+    for (const zf of [2.3, 2.37]) { const t = (zf - z1) / dz; tilt(add(wp, cyl(0.21, 0.035, 36), mat.steel, gx, y1 + t * dy, zf)); }   // flange pair in the run
     const ds = grp('Well drive line'); add(ds, cyl(0.03, 0.47, 16), mat.steel, gx, -0.315, gz); // vertical shaft from the gearhead base to the ground, inside the elbow and pedestal
 
   }
