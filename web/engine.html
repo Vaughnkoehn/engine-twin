@@ -159,9 +159,10 @@ const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on 
 const gac = grp('Air cleaner and mixer');
 add(gac, cyl(0.17, 0.33, 40), mat.zinc, ax, 1.395, -0.17);
 add(gac, cyl(0.175, 0.02, 40), mat.steel, ax, 1.57, -0.17);
-add(gac, box(0.15, 0.1, 0.15), mat.dark, ax, 1.18, -0.17);                        // square throttle body / gas valve (owner)
-add(gac, box(0.17, 0.012, 0.17), mat.dark, ax, 1.236, -0.17);                       // its top flange under the air cleaner
-add(gac, cyl(0.04, 0.06, 16), mat.steel, ax, 1.23, -0.17);
+// throttle body stack (owner): round up to the angle iron top level (1.1708), a square flange about 1/2 in (12.7 mm) thick, then round again into the air cleaner
+add(gac, cyl(0.065, 0.0374, 28), mat.dark, ax, 1.1521, -0.17);                      // lower round body, plate top to angle iron top
+add(gac, box(0.15, 0.0127, 0.15), mat.dark, ax, 1.17715, -0.17);                    // square flange, 1/2 in thick
+add(gac, cyl(0.055, 0.075, 28), mat.dark, ax, 1.2205, -0.17);                       // upper round body going into the air cleaner (can bottom 1.23)
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
 { const E = (u, v) => [(461 - u) / 540, 0.614 + (815 - v) / 540];
