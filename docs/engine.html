@@ -337,6 +337,16 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
     add(fr, box(0.55, 0.21, 0.57), dk, gx, -0.405, fz);                                      // pedestal block
     for (const px of [gx - 0.2, gx + 0.2]) for (const oz of [-0.18, -0.05, 0.07, 0.17]) add(fr, box(0.04, 0.22, 0.04), pm, px, -0.19, gz + oz);   // posts under the flange
   }
+  // WELL PIPE (owner: "run the pipe in and elbow it down the center with a drive line down the center"): the big pipe from under the stand runs on south to the gearhead centre,
+  // elbows down through the frame, and the vertical pump drive line runs down the same centre. Pipe size and height are the stand pipe's (r 0.165, y -0.214).
+  { const wp = grp('Well pipe'), pipeM = M(0x4b3a30, 0.95, 0.2), py = -0.214;
+    cz(wp, 0.165, gz - 1.06, pipeM, gx, py, (gz + 1.06) / 2);                                  // horizontal run, z 1.06 to the gearhead axis
+    add(wp, new THREE.SphereGeometry(0.165, 32, 20), pipeM, gx, py, gz);                        // elbow
+    add(wp, cyl(0.165, 0.34, 32), pipeM, gx, (py - 0.55) / 2, gz);                              // down leg to the ground (inside the pedestal)
+    cz(wp, 0.21, 0.035, mat.steel, gx, py, 2.3); cz(wp, 0.21, 0.035, mat.steel, gx, py, 2.37);  // flange pair in the run
+    const ds = grp('Well drive line'); add(ds, cyl(0.03, 0.47, 16), mat.steel, gx, -0.315, gz); // vertical shaft from the gearhead base to the ground, inside the elbow and pedestal
+
+  }
 }
 
 // ---------- gauge movement, views, loop ----------
