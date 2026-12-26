@@ -330,6 +330,13 @@ cz(engine, 0.05, 0.2, mat.steel, -0.12, 0.364, 0.93);                           
   cz(gb, 0.03, 0.08, mat.steel, dx, dy, 2.285);                                                                     // short stub to the driveline flange
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; add(gb, cyl(0.016, 0.014, 6), mat.steel, gx + Math.cos(a) * 0.262, g0 + 0.072, gz + Math.sin(a) * 0.262); }   // base bolt heads
   for (const [bx, by] of [[0.0, 0.3], [0.0, 0.1]]) { const b2 = add(gb, cyl(0.016, 0.02, 6), mat.steel, gx + 0.235, g0 + by + 0.05, gz + 0.02 + bx); b2.rotation.z = Math.PI / 2; }   // two side bolts, east face
+  // GEARHEAD FRAME from the owner's red outline (Dec 26): about 0.57 wide x 0.47 tall (same guessed 340 px/m scale), top at the base bottom (y -0.08), bottom on the ground (y -0.55, matches).
+  // Upper 0.22 m is a row of posts, lower 0.21 m a solid pedestal block on a small foot. East-west depth is assumed (photo is from the west).
+  { const fr = grp('Gearbox frame'), dk = M(0x76848a, 0.9, 0.15), pm = M(0x6a7277, 0.9, 0.25), fz = gz - 0.04;
+    add(fr, box(0.62, 0.04, 0.64), dk, gx, -0.53, fz);                                       // foot
+    add(fr, box(0.55, 0.21, 0.57), dk, gx, -0.405, fz);                                      // pedestal block
+    for (const px of [gx - 0.2, gx + 0.2]) for (const oz of [-0.18, -0.05, 0.07, 0.17]) add(fr, box(0.04, 0.22, 0.04), pm, px, -0.19, gz + oz);   // posts under the flange
+  }
 }
 
 // ---------- gauge movement, views, loop ----------
