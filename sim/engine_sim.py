@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Engine Twin sim: a Cummins NT 855 + Altronic CD200 stand-in. Standard library only.
+"""Engine Twin sim: a Cummins NT 855 + Altronic CD200 stand-in. Standard library only. Physics lives in engine_model.py.
 
 - Modbus TCP server (default port 5020, unit id ignored) exposing the CD200 registers.
 - Physics: throttle actuator -> RPM (first order lag) -> oil pressure, coolant temp.
@@ -8,70 +8,85 @@
 - Fault control: http://127.0.0.1:5021/fault?name=nowater|foulhx|lowoil|stall|clear
 """
 import argparse, asyncio, json, struct, threading, time, urllib.request
+from engine_model import EngineModel, FAULTS
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 # Register map (zero based offsets; 40009 in CD200 docs is offset 8)
 WELL_F = 60.0
 R_RPM, R_OILP, R_COOL, R_VOLTS, R_RUN, R_THR = 8, 9, 10, 11, 12, 13
+R_AMPS, R_STATE, R_VAC, R_FAULTS = 14, 15, 16, 17     # battery amps x10 (two's complement), state bits, manifold vacuum inHg x10, fault bits
+STATE_STARTER, STATE_IGN, STATE_FUEL, STATE_RUN = 1, 2, 4, 8
 # Virtual pins on the twin host (change here and in the ladder together)
 PIN_OPEN, PIN_CLOSE = 25, 26          # outputs from the ladder: throttle actuator open / close
+PIN_START, PIN_FUEL, PIN_IGN = 27, 28, 29   # outputs from the ladder: starter relay, gas valve, CD200 ignition power
 PIN_RUNNING, PIN_HITEMP, PIN_LOWOIL = 32, 33, 34   # inputs to the ladder
 
 regs = [0] * 128
 lock = threading.Lock()
 faults = set()
+last = {}                              # latest model snapshot and inputs, served on /fault for the 3D page
 
 class Engine:
-    def __init__(self):
-        self.thr = 0.0       # actuator position 0..100 %
-        self.rpm = 0.0
-        self.cool = 140.0    # F, warm start
-        self.run = True
-        self.stroke_pct_per_s = 8.0
-    def step(self, dt, opening, closing):
-        if opening and not closing: self.thr = min(100.0, self.thr + self.stroke_pct_per_s * dt)
-        if closing and not opening: self.thr = max(0.0, self.thr - self.stroke_pct_per_s * dt)
-        idle, rated = 700.0, 1800.0
-        target = idle + (rated - idle) * (self.thr / 100.0) if self.run else 0.0
-        if "stall" in faults: target = 0.0
-        tau = 1.5 if target > self.rpm else 2.5   # spools up slower than it falls
-        self.rpm += (target - self.rpm) * min(1.0, dt / tau)
-        if target == 0.0 and self.rpm < 50: self.rpm = 0.0
-        load = self.rpm / rated
-        # No fan: coolant is cooled by a heat exchanger in the well water pipe (water ~60 F).
-        # Heat in follows load; heat out follows (coolant - well water) times water flow.
-        flow = 0.0 if "nowater" in faults else (0.35 if "foulhx" in faults else 1.0)
-        heat_in = 0.63 * load + (0.2 if self.rpm > 0 else 0.0)   # F per second (large thermal mass)
-        heat_out = 0.0067 * flow * (self.cool - WELL_F)
-        self.cool += (heat_in - heat_out) * dt
-        oil = 0.0 if self.rpm == 0 else 20.0 + 35.0 * min(1.0, self.rpm / 1500.0)
-        if "lowoil" in faults: oil *= 0.3
-        self.oil = oil
+    """Thin wrapper over engine_model.EngineModel. auto=True keeps the old behavior (the engine is simply running, a perfect start
+    system restarts it after a fault clears); auto=False is the real thing: the ladder must crank, open the gas and switch the ignition on."""
+    def __init__(self, auto=True, cold=False):
+        self.m = EngineModel(cold=cold)
+        if not cold: self.m.cool = 140.0
+        self.auto = auto
+        if auto:                                   # start already running, as the old sim did
+            for _ in range(int(6.0 / 0.02)):
+                self.m.step(0.02, {"starter": self.m.rpm < 450.0, "ign": True, "fuel": True, "faults": set()})
+        self.inp = {}
+    @property
+    def rpm(self): return self.m.rpm
+    @property
+    def cool(self): return self.m.cool
+    @property
+    def oil(self): return self.m.oil
+    @property
+    def thr(self): return self.m.thr
+    def step(self, dt, opening, closing, start=False, fuel=False, ign=False):
+        if self.auto:
+            start = self.m.rpm < 300.0 and "stall" not in faults; fuel = True; ign = True
+        self.inp = {"starter": start, "ign": ign, "fuel": fuel, "thr_open": opening, "thr_close": closing, "faults": set(faults)}
+        self.m.step(dt, self.inp)
+
+FAULT_BITS = {n: 1 << k for k, n in enumerate(FAULTS)}
 
 def publish(e):
+    snap = e.m.snapshot()
     with lock:
         regs[R_RPM] = int(e.rpm)
         regs[R_OILP] = int(e.oil * 10)
         regs[R_COOL] = int(e.cool * 10)
-        regs[R_VOLTS] = 138 if e.rpm > 500 else 124
+        regs[R_VOLTS] = int(max(0.0, snap["v_batt"]) * 10)
         regs[R_RUN] = 1 if e.rpm > 400 else 0
         regs[R_THR] = int(e.thr * 10)
+        regs[R_AMPS] = int(round(snap["i_batt"] * 10)) & 0xFFFF
+        regs[R_STATE] = (STATE_STARTER if snap["contacts"] else 0) | (STATE_IGN if snap["ign_ok"] else 0) | (STATE_FUEL if snap["fuel_ok"] else 0) | (STATE_RUN if e.rpm > 400 else 0)
+        regs[R_VAC] = int(snap["vac_inhg"] * 10)
+        regs[R_FAULTS] = sum(FAULT_BITS[n] for n in faults if n in FAULT_BITS)
+        last.clear(); last.update(snap); last["inputs"] = {k: v for k, v in e.inp.items() if k != "faults"}
 
 def http(url, data=None):
     req = urllib.request.Request(url, data=data.encode() if data else None)
     with urllib.request.urlopen(req, timeout=1) as r:
         return r.read().decode()
 
-def physics_loop(host_url, hz=20):
-    e = Engine(); dt = 1.0 / hz; link_ok = None
+def physics_loop(host_url, hz=20, auto=True, cold=False):
+    e = Engine(auto=auto, cold=cold); dt = 1.0 / hz; link_ok = None
     while True:
         t0 = time.time()
-        opening = closing = False
+        opening = closing = start = fuel = ign = False
         try:
             pins = json.loads(http(host_url + "/twin/pins"))
-            opening = pins["out"].get(str(PIN_OPEN), 0) == 1
-            closing = pins["out"].get(str(PIN_CLOSE), 0) == 1
-            e.step(dt, opening, closing); publish(e)
+            out = pins["out"]
+            opening = out.get(str(PIN_OPEN), 0) == 1
+            closing = out.get(str(PIN_CLOSE), 0) == 1
+            start = out.get(str(PIN_START), 0) == 1
+            fuel = out.get(str(PIN_FUEL), 0) == 1
+            ign = out.get(str(PIN_IGN), 0) == 1
+            e.step(dt, opening, closing, start, fuel, ign); publish(e)
             http(host_url + "/twin/pin", "%d %d\n%d %d\n%d %d\n" % (
                 PIN_RUNNING, 1 if e.rpm > 400 else 0,
                 PIN_HITEMP, 1 if e.cool > 210 else 0,
@@ -79,7 +94,7 @@ def physics_loop(host_url, hz=20):
             if link_ok is not True: print("host link up"); link_ok = True
         except Exception:
             if link_ok is not False: print("waiting for twin host at", host_url); link_ok = False
-            e.step(dt, False, False); publish(e)
+            e.step(dt, False, False, False, False, False); publish(e)
         time.sleep(max(0.0, dt - (time.time() - t0)))
 
 async def modbus_client(reader, writer):
@@ -120,8 +135,8 @@ class Ctl(BaseHTTPRequestHandler):
         if u.path == "/fault":
             n = (q.get("name") or [""])[0]
             if n == "clear": faults.clear()
-            elif n in ("overheat", "lowoil", "stall", "nowater", "foulhx"): faults.add(n)
-        with lock: snap = {"regs": {"rpm": regs[R_RPM], "oil_x10": regs[R_OILP], "coolant_x10": regs[R_COOL], "throttle_x10": regs[R_THR]}}
+            elif n in FAULTS: faults.add(n)
+        with lock: snap = {"regs": {"rpm": regs[R_RPM], "oil_x10": regs[R_OILP], "coolant_x10": regs[R_COOL], "throttle_x10": regs[R_THR]}, "model": dict(last)}
         body = json.dumps({"faults": sorted(faults), **snap}).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json")
         for k, v in CORS.items(): self.send_header(k, v)
@@ -137,11 +152,12 @@ async def main():
     ap.add_argument("--modbus-port", type=int, default=5020)
     ap.add_argument("--ctl-port", type=int, default=5021)
     ap.add_argument("--host-url", default="http://127.0.0.1:9092")
+    ap.add_argument("--cold", action="store_true", help="real start sequence: engine begins stopped and cold, the ladder must crank, open the gas and switch the ignition on (pins 27, 28, 29)")
     a = ap.parse_args()
-    threading.Thread(target=physics_loop, args=(a.host_url,), daemon=True).start()
+    threading.Thread(target=physics_loop, args=(a.host_url, 20, not a.cold, a.cold), daemon=True).start()
     threading.Thread(target=HTTPServer(("127.0.0.1", a.ctl_port), Ctl).serve_forever, daemon=True).start()
     srv = await asyncio.start_server(modbus_client, "127.0.0.1", a.modbus_port)
-    print("engine sim: modbus tcp :%d, faults at http://127.0.0.1:%d/fault?name=nowater|foulhx|lowoil|stall|clear" % (a.modbus_port, a.ctl_port))
+    print("engine sim: modbus tcp :%d, faults at http://127.0.0.1:%d/fault?name=%s|clear" % (a.modbus_port, a.ctl_port, "|".join(FAULTS)))
     async with srv: await srv.serve_forever()
 
 if __name__ == "__main__":
