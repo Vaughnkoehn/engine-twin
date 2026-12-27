@@ -24,7 +24,7 @@
   <div class="g"><button id="edStep">step 1 mm</button><button id="edRes">reset part</button><button id="edResAll">reset all</button></div>
   <button id="edCopy" style="width:100%">Copy changes</button><textarea id="edOut" readonly placeholder="Moved parts will be listed here"></textarea></div>
 <div class="bar" id="bar">
-  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button><button data-v="meter">Meter</button><button data-v="tee">Pipe end</button>
+  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button><button data-v="meter">Meter</button><button data-v="tee">Pipe end</button><button data-v="tank">Tank</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -454,11 +454,22 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
   add(wm, cyl(RV - 0.02, 0.012, 36), M(0x1b1512, 1, 0), px, yTop + 0.001, zv);              // dark open top
 }
 
+// ---------- WATER STORAGE TANK (owner's photo: cream/white poly tank, flat sides, rounded shoulder, low dome with small hatches; he put it between the engine oil drum and the end of the pipe, in the north-east corner). Size and spot are guesses: about 2.6 m across, 1.9 m tall ----------
+{ const wt = grp('Water tank'), TX = 2.2, TZ = -3.6, Rt = 1.3, Hw = 1.35, G = -0.55, cream = M(0xe6dfcd, 0.75, 0.0);
+  const pts = [[0.001, 0], [Rt - 0.05, 0], [Rt, 0.04], [Rt, Hw]];                                    // flat bottom, small chamfer, straight wall
+  for (let k = 1; k <= 8; k++) { const a = k / 8 * Math.PI / 2; pts.push([Rt - 0.14 + Math.cos(a) * 0.14, Hw + Math.sin(a) * 0.12]); }   // rounded shoulder
+  for (let k = 1; k <= 16; k++) { const u = k / 16; pts.push([(Rt - 0.14) * (1 - u) + 0.001, Hw + 0.12 + 0.30 * Math.sin(u * Math.PI / 2)]); }   // low dome
+  const body = add(wt, new THREE.LatheGeometry(pts.map((q) => new THREE.Vector2(q[0], q[1])), 64), cream, TX, G, TZ);
+  add(wt, cyl(0.28, 0.05, 28), cream, TX, G + Hw + 0.12 + 0.30 + 0.0, TZ);                          // raised hatch ring on top
+  add(wt, cyl(0.22, 0.03, 28), M(0xcfc8b4, 0.8, 0), TX, G + Hw + 0.12 + 0.30 + 0.04, TZ);           // hatch lid
+  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; add(wt, cyl(0.05, 0.03, 16), M(0xcfc8b4, 0.8, 0), TX + Math.cos(a) * 0.55, G + Hw + 0.12 + 0.30 * Math.sin((1 - 0.55 / 1.16) * Math.PI / 2) + 0.01, TZ + Math.sin(a) * 0.55); }   // small vent caps
+}
+
 // ---------- gauge movement, views, loop ----------
 let rpm = 1250;
 function needle() { const f = [45 / 80, 190 / 250, 13.8 / 16, rpm / 2000]; gauges.forEach((g, i) => { g.pivot.rotation.z = 2.36 - f[i] * 4.72; }); }
 needle();
-const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]], meter: [[-2.6, 1.0, -3.4], [-0.12, -0.2, -2.8]], tee: [[-2.4, 0.8, -6.6], [-0.12, -0.2, -5.0]] };
+const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]], meter: [[-2.6, 1.0, -3.4], [-0.12, -0.2, -2.8]], tee: [[-2.4, 0.8, -6.6], [-0.12, -0.2, -5.0]], tank: [[-2.5, 1.4, -1.0], [1.4, 0.2, -3.6]] };
 const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
 const shot = Q.get('shot');                                            // ?shot=west or east: orthographic, pixel for pixel with the photos
 let camera = persp, controls = null;
