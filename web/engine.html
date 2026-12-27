@@ -16,12 +16,16 @@
   #ed button{border:1px solid #8a959e;background:#f4f6f7;border-radius:7px;padding:7px 4px;font:inherit;cursor:pointer}
   #ed textarea{width:100%;height:96px;box-sizing:border-box;font:12px/1.3 ui-monospace,monospace;margin-top:6px}
   #ed .s{color:#566;font-size:12px}
-  #hud{position:fixed;left:12px;top:64px;background:rgba(20,26,30,.82);color:#e8eef2;border-radius:8px;padding:8px 10px;font:12px/1.45 ui-monospace,monospace;max-width:440px;white-space:pre-wrap;pointer-events:none}
+  #hudwrap{position:fixed;left:0;top:64px;transform:translateX(-102%);transition:transform .25s ease;z-index:5}
+  #hudwrap.open{transform:none}
+  #hud{background:rgba(20,26,30,.9);color:#e8eef2;border-radius:0 10px 10px 0;padding:10px 12px;font:12px/1.45 ui-monospace,monospace;width:min(86vw,440px);box-sizing:border-box;white-space:pre-wrap}
   #hud b{color:#ffd23f}
+  #hudtab{position:absolute;left:100%;top:0;border:1px solid #8a959e;border-left:0;background:#f4f6f7;color:#1d2328;border-radius:0 8px 8px 0;padding:10px 8px;font:inherit;cursor:pointer;writing-mode:vertical-rl}
+  #hudtab.alert{background:#ffd23f;border-color:#a8841a}
 </style></head><body>
 <div id="stage"></div>
 <div class="note">Cummins NT 855, engine only, real size (block about 1.14 m). Drag to orbit, scroll to zoom, right drag to pan.</div>
-<div id="hud"></div>
+<div id="hudwrap"><div id="hud"></div><button id="hudtab">Engine info</button></div>
 <div id="ed"><b id="edName">Edit mode: click a part</b><div class="s" id="edOff">Drag the arrows, or nudge with the buttons. Arrow keys: west/east, north/south; PageUp/PageDown: up/down. Shift = 10 mm.</div>
   <div class="g"><button data-n="x-">west</button><button data-n="z-">north</button><button data-n="y+">up</button><button data-n="x+">east</button><button data-n="z+">south</button><button data-n="y-">down</button></div>
   <div class="g"><button id="edStep">step 1 mm</button><button id="edRes">reset part</button><button id="edResAll">reset all</button></div>
@@ -537,6 +541,25 @@ wrapSpin(parts['Driveline'], -0.12, 0.364, 0, 'z', 1);                         /
 const body = new THREE.Group(); engine.add(body);
 const STILL = new Set(['Stand', 'Coolant reservoir', 'Well pipe', 'Gearbox', 'Gearbox frame', 'Oil dripper', 'Oil supply drum', 'Cooling pipes', 'Water main north', 'Water tank', 'Engine brackets', 'Well drive line', 'Muffler post', 'Gas pipe']);
 engine.children.slice().forEach((ch) => { if (ch !== body && !(ch.userData.part && STILL.has(ch.userData.part))) body.add(ch); });
+// X-ray: pipes go see-through and the water shows (well water in the main pipe, engine coolant in the cooling pipes), moving with engine speed
+const xrayMats = [housingMat, flangeBoxMat], pipeHex = new Set([0x4b3a30, 0xd8d5c8, 0x6b6f73, 0xdadcd8]), cloneMap = new Map();
+function xrayize(root) { root.traverse((o) => { if (o.isMesh && o.material && o.material.color && pipeHex.has(o.material.color.getHex())) { let m = cloneMap.get(o.material); if (!m) { m = o.material.clone(); cloneMap.set(o.material, m); xrayMats.push(m); } o.material = m; } }); }
+['Stand', 'Well pipe', 'Water main north', 'Cooling pipes'].forEach((n) => xrayize(parts[n]));
+const waterG = new THREE.Group(); waterG.visible = false; engine.add(waterG);
+const flows = [];
+function stripeTex(len) { const c = document.createElement('canvas'); c.width = 64; c.height = 4; const k = c.getContext('2d'), gr = k.createLinearGradient(0, 0, 64, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0.95)'); k.fillStyle = gr; k.fillRect(0, 0, 64, 4);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(Math.max(1, len / 0.4), 1); return t; }
+function water(pts, radius, color, kind) {
+  const path = new THREE.CurvePath(); for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(...pts[i]), new THREE.Vector3(...pts[i + 1])));
+  const len = path.getLength(), tex = stripeTex(len), mt = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity: 0.7, depthWrite: false });
+  waterG.add(new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(24, Math.round(len * 40)), radius, 14, false), mt)); flows.push({ tex, kind, mat: mt }); }
+{ const mp = [], R = 0.5, z0 = 2.34, yb = -0.825, t0 = Math.acos(0.55);                                  // well water: up out of the ground, round the long bend, north along the whole main pipe to the big vertical pipe
+  for (let i = 0; i <= 14; i++) { const t = t0 * (1 - i / 14); mp.push([-0.12, yb + R * Math.cos(t), z0 + R * Math.sin(t)]); }
+  mp.push([-0.12, -0.325, -4.788]); water(mp, 0.15, 0x4aa3ff, 'well'); water([[-0.12, -0.55, -4.788], [-0.12, 0.28, -4.788]], 0.205, 0x4aa3ff, 'well');
+  water([[-0.14, 1.117, -0.52], [-0.14, 1.40, -0.52], [0.235, 1.40, -0.52], [0.235, 0.03, -0.52], [0.235, 0.03, 1.2], [0.235, -0.28, 1.2], [0.03, -0.28, 1.2]], 0.024, 0x59d68a, 'cool');   // coolant out of the head, down pipe A to the main pipe
+  const hp = new THREE.CatmullRomCurve3([new THREE.Vector3(0.30, 0.92, -0.63), new THREE.Vector3(0.30, 0.98, -0.72), new THREE.Vector3(0.20, 1.03, -0.86), new THREE.Vector3(0.15, 1.12, -0.90)]).getPoints(10).map((v) => v.toArray());
+  water([[0.03, -0.40, -0.40], [0.40, -0.40, -0.40], [0.40, -0.10, -0.40], [0.30, 0.10, -0.40], [0.30, 0.10, -0.63], [0.30, 0.90, -0.63]].concat(hp), 0.024, 0x59d68a, 'cool'); }   // coolant back up pipe B and the flex hose to the reservoir
 // exhaust puffs from the muffler end
 const puffs = []; { const pm = new THREE.SphereGeometry(1, 10, 8); for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(pm, new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; engine.add(m); puffs.push({ m, age: 9, life: 1, v: new THREE.Vector3() }); } }
 function puff() { const p = puffs.find((q) => q.age >= q.life); if (!p) return; p.age = 0; p.life = 0.7 + Math.random() * 0.5; p.m.position.set(1.215, 1.74, -0.03); p.v.set(1.0 + Math.random() * 0.8, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5); p.m.visible = true; }
@@ -544,7 +567,7 @@ function puff() { const p = puffs.find((q) => q.age >= q.life); if (!p) return; 
 const LINK = Q.get('link');                                                        // follow the real sim instead of the built-in model
 const HAVE = typeof EngineSim !== 'undefined';
 let model = (!LINK && HAVE) ? new EngineSim.EngineModel({ cold: true }) : null, live = null, linkOk = false, linkAt = 0;
-const ctl = { ign: false, fuel: false, crank: false, auto: null, thrTarget: 0, faults: new Set(), hud: true, xray: false, msg: '' };
+const ctl = { ign: false, fuel: false, crank: false, auto: null, thrTarget: 0, faults: new Set(), hud: false, xray: false, msg: '' };
 const FKEYS = { 1: 'lowoil', 2: 'overheat', 3: 'nowater', 4: 'foulhx', 5: 'weakbattery', 6: 'nostart', 7: 'overspeed', 8: 'nofuel', 9: 'misfire', 0: 'stall' };
 const heldS = { s: false };
 addEventListener('keydown', (e) => {
@@ -554,14 +577,16 @@ addEventListener('keydown', (e) => {
   else if (k === 'r') { ctl.ign = true; ctl.fuel = true; ctl.auto = { t: 0 }; ctl.msg = ''; }
   else if (k === 't') { ctl.ign = false; ctl.fuel = false; ctl.auto = null; ctl.thrTarget = 0; }
   else if (k === 'i') ctl.ign = !ctl.ign; else if (k === 'g') ctl.fuel = !ctl.fuel;
-  else if (k === ']') ctl.thrTarget = Math.min(100, ctl.thrTarget + 10); else if (k === '[') ctl.thrTarget = Math.max(0, ctl.thrTarget - 10);
-  else if (k === 'x') { ctl.xray = !ctl.xray; for (const m of [housingMat, flangeBoxMat]) { m.transparent = ctl.xray; m.opacity = ctl.xray ? 0.16 : 1; m.depthWrite = !ctl.xray; m.needsUpdate = true; } }
-  else if (k === 'd') { ctl.hud = !ctl.hud; hudEl.style.display = ctl.hud ? 'block' : 'none'; }
+  else if (e.code === 'BracketRight' || e.code === 'BracketLeft') { const st = e.shiftKey ? 10 : 1; ctl.thrTarget = Math.max(0, Math.min(100, ctl.thrTarget + (e.code === 'BracketRight' ? st : -st))); e.preventDefault(); }   // ] = 1 %, shift + ] = 10 %
+  else if (k === 'x') { ctl.xray = !ctl.xray; xrayMats.forEach((m, i) => { m.transparent = ctl.xray; m.opacity = ctl.xray ? (i < 2 ? 0.16 : 0.2) : 1; m.depthWrite = !ctl.xray; m.needsUpdate = true; }); waterG.visible = ctl.xray; }
+  else if (k === 'd') toggleHud();
   else if (k === 'c') { ctl.faults.clear(); if (LINK) fetch(LINK + '/fault?name=clear').catch(() => {}); }
   else if (k in FKEYS) { const n = FKEYS[k]; if (LINK) fetch(LINK + '/fault?name=' + n).catch(() => {}); else if (ctl.faults.has(n)) ctl.faults.delete(n); else ctl.faults.add(n); }
 });
 addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 's') heldS.s = false; });
-const hudEl = document.getElementById('hud');
+const hudEl = document.getElementById('hud'), hudWrap = document.getElementById('hudwrap'), hudTab = document.getElementById('hudtab');
+function toggleHud() { ctl.hud = !ctl.hud; hudWrap.classList.toggle('open', ctl.hud); hudAt = 0; }
+hudTab.addEventListener('click', toggleHud);
 let acc = 0, ang = 0, shakeT = 0, lastFires = 0, puffAcc = 0, hudAt = 0;
 const solenoidRest = plunger.position.z, ZERO = new THREE.Vector3(), IDLE_DEG = -40, FULL_DEG = 20;
 // throttle lever (owner): leaned all the way NORTH = gas off (idle). Pulling the knob out (shortening the cable) swings the lever south = more speed.
@@ -611,6 +636,9 @@ function tick(dt, now) {
   // exhaust puffs: about one per 7 firings
   const df = s.fires - lastFires; lastFires = s.fires; if (df > 0 && df < 400) puffAcc += df / 7; while (puffAcc >= 1) { puff(); puffAcc -= 1; }
   for (const p of puffs) { if (p.age >= p.life) { p.m.visible = false; continue; } p.age += dt; const t = p.age / p.life; p.m.position.addScaledVector(p.v, dt); p.v.y += 0.25 * dt; p.m.scale.setScalar(0.03 + 0.11 * t); p.m.material.opacity = 0.32 * (1 - t); }
+  if (ctl.xray) { const f = Math.min(1.3, rpm / 1800), hue = 0.45 - 0.45 * Math.max(0, Math.min(1, (s.cool_f - 100) / 120));
+    for (const fl of flows) { fl.tex.offset.x -= (fl.kind === 'well' ? 1.6 : 1.1) * f / 0.4 * dt; if (fl.kind === 'cool') fl.mat.color.setHSL(hue, 0.65, 0.55); } }
+  hudTab.classList.toggle('alert', ctl.faults.size > 0 || !!ctl.msg);
   if (now - hudAt > 120 && ctl.hud) { hudAt = now; hud(s); }
 }
 function hud(s) {
@@ -622,7 +650,7 @@ function hud(s) {
   rows.push(`throttle ${s.thr.toFixed(0)}%   ignition ${s.ign_ok ? 'firing' : (ctl.ign && !LINK ? 'on' : 'off')}   gas ${s.fuel_ok ? 'open' : 'closed'}`);
   if (f.length) rows.push('faults: ' + f.join(', '));
   if (ctl.msg) rows.push(ctl.msg);
-  rows.push('R start  T stop  hold S crank  I ign  G gas  [ ] throttle  X x-ray  D hide');
+  rows.push('R start  T stop  hold S crank  I ign  G gas  [ ] throttle 1% (shift 10%)  X x-ray (flywheel, water)  D close this panel');
   rows.push('faults: 1 low oil 2 overheat 3 no water 4 fouled hx 5 weak batt 6 dead starter 7 overspeed 8 no gas 9 misfire 0 no spark  C clear');
   hudEl.innerHTML = rows.join('\n');
 }
