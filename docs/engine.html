@@ -416,8 +416,11 @@ add(engine, box(0.01, 0.2, 0.1), M(0x2a2a28, 0.9, 0.2), -0.385, 0.44, 0.68);    
   for (let k = 1; k <= 12; k++) { const t = k / 12 * Math.PI / 2; prof.push([0.19 * Math.cos(t), 0.86 + 0.18 * Math.sin(t)]); }
   add(gb, new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(q[0], q[1])), 56), pale, gx, g0, gz);               // body, band and dome in one turned profile
   add(gb, box(0.30, 0.33, 0.1), pale, gx, g0 + 0.45, gz - 0.215);                                                    // square pad on the input side
-  { const pts = [[0, -0.14]]; for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push([0.10 + 0.075 * Math.pow(u, 2.2), -0.14 + u * 0.28]); } pts.push([0, 0.14]);   // input nose: narrow neck at the driveline end (r 0.10) FLARING OUT gradually toward the body (r 0.175), concave curve
-    const nose = add(gb, new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 40), pale, dx, dy, 2.48); nose.rotation.x = Math.PI / 2;
+  { const h = 0.1175, zc = 2.4575;                                                                                 // input nose: STRAIGHT CONE (owner, Dec 27, no bulge) from r 0.10 at the driveline end (z 2.34) to r 0.175 at the pad face (z 2.575)
+    const pts = [[0, -h], [0.10, -h], [0.175, h], [0, h]];
+    const nose = add(gb, new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 48), pale, dx, dy, zc); nose.rotation.x = Math.PI / 2;
+    add(gb, cyl(0.21, 0.02, 48), pale, dx, dy, 2.565).rotation.x = Math.PI / 2;                                    // rim: 20 mm flat ring at the big end, against the pad
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.1; const bh = add(gb, cyl(0.011, 0.008, 6), mat.steel, dx + Math.cos(a) * 0.193, dy + Math.sin(a) * 0.193, 2.5515); bh.rotation.x = Math.PI / 2; }   // ring of bolt heads on the rim's north face
   }
   cz(gb, 0.08, 0.03, mat.steel, dx, dy, 2.325);                                                                    // input companion flange
   // (stub removed: the driveline flange now bolts straight to this input flange)
