@@ -10,7 +10,7 @@
     adv_run: 24.0, adv_crank: 6.0, ign_min_v: 8.0, ign_min_rpm: 40.0, carb_full_rpm: 220.0, gas_min_rpm: 60.0, phi_lean_limit: 0.55,
     eta_vol: 0.85, fuel_lag_s: 0.8, fuel_off_s: 0.15,
     j_engine: 5.0, j_driveline: 2.5, fmep0: 1.6e5, fmep_k: 0.5e5, fric_cold_per_f: 0.012, pump_kw_rated: 85.0, pump_rpm_rated: 1800.0, gear_ratio: 1.0,
-    idle_rpm: 700.0, rated_rpm: 1800.0, droop: 0.05, gov_tau: 0.08, rpm_filter_tau: 0.05, gov_td: 0.20, map_min: 0.18, map_exp: 0.7,
+    idle_rpm: 700.0, rated_rpm: 1800.0, droop: 0.05, gov_tau: 0.20, rpm_filter_tau: 0.05, gov_td: 0.20, map_min: 0.18, map_exp: 0.7,
     v_oc: 12.6, r_batt: 0.0022, r_motor: 0.0025, k_e: 0.55, start_eff: 0.9, start_l_tau: 0.008, ring_teeth: 163, pinion_teeth: 11,
     sol_pull_s: 0.030, sol_release_s: 0.060, sol_dropout_v: 6.5,
     alt_cut_in_rpm: 650.0, alt_volts: 13.9, alt_max_a: 40.0, ign_load_a: 4.0,

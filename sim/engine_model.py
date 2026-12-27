@@ -34,7 +34,7 @@ CFG = {
     "j_engine": 5.0, "j_driveline": 2.5, "fmep0": 1.6e5, "fmep_k": 0.5e5, "fric_cold_per_f": 0.012,
     "pump_kw_rated": 85.0, "pump_rpm_rated": 1800.0, "gear_ratio": 1.0,
     # --- governor ---
-    "idle_rpm": 700.0, "rated_rpm": 1800.0, "droop": 0.05, "gov_tau": 0.08, "rpm_filter_tau": 0.05, "gov_td": 0.20,
+    "idle_rpm": 700.0, "rated_rpm": 1800.0, "droop": 0.05, "gov_tau": 0.20, "rpm_filter_tau": 0.05, "gov_td": 0.20,
     "map_min": 0.18, "map_exp": 0.7,
     # --- starter and battery (12 V) ---
     "v_oc": 12.6, "r_batt": 0.0022, "r_motor": 0.0025, "k_e": 0.55, "start_eff": 0.9, "start_l_tau": 0.008,
