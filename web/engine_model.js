@@ -93,6 +93,7 @@
       let plate_t = (setpoint - this.rpm_f - c.gov_td * accel) / (c.droop * setpoint);
       plate_t = clamp01(plate_t);
       if (faults.has('overspeed')) plate_t = 1.0;
+      if (this.thr < 0.5 && !faults.has('overspeed')) plate_t = 0.0;
       this.plate += (plate_t - this.plate) * Math.min(1.0, h / c.gov_tau);
       this.map_p = c.p_atm * (c.map_min + (1.0 - c.map_min) * Math.pow(this.plate, c.map_exp));
       this.ign_ok = !!inp.ign && this.v_batt >= c.ign_min_v && rpm_now >= c.ign_min_rpm && !faults.has('stall');

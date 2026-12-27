@@ -177,6 +177,7 @@ class EngineModel:
         plate_t = (setpoint - self.rpm_f - c["gov_td"] * accel) / (c["droop"] * setpoint)   # flyweight governor with a dashpot (rate term)
         plate_t = 0.0 if plate_t < 0.0 else (1.0 if plate_t > 1.0 else plate_t)
         if "overspeed" in faults: plate_t = 1.0
+        if self.thr < 0.5 and "overspeed" not in faults: plate_t = 0.0                    # throttle lever at 0 = plate shut, the governor cannot open it (owner, Dec 27)
         self.plate += (plate_t - self.plate) * min(1.0, h / c["gov_tau"])
         self.map_p = c["p_atm"] * (c["map_min"] + (1.0 - c["map_min"]) * self.plate ** c["map_exp"])
         # --- ignition and mixture ---

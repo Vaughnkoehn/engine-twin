@@ -634,7 +634,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 's') { if (!heldS.s) { heldS.s = true; ctl.msg = ''; } }
-  else if (k === 'r') { ctl.ign = true; ctl.fuel = true; ctl.auto = { t: 0 }; ctl.msg = ''; }
+  else if (k === 'r') { ctl.ign = true; ctl.fuel = true; ctl.auto = { t: 0 }; ctl.msg = (!LINK && ctl.thrTarget < 1) ? 'Throttle is at 0 %, the plate is shut and it will not fire. Press ] to open the throttle first.' : ''; }
   else if (k === 't') { ctl.ign = false; ctl.fuel = false; ctl.auto = null; ctl.thrTarget = 0; }
   else if (k === 'i') ctl.ign = !ctl.ign; else if (k === 'g') ctl.fuel = !ctl.fuel;
   else if (e.code === 'BracketRight' || e.code === 'BracketLeft') { const st = e.shiftKey ? 10 : 1; ctl.thrTarget = Math.max(0, Math.min(100, ctl.thrTarget + (e.code === 'BracketRight' ? st : -st))); e.preventDefault(); }   // ] = 1 %, shift + ] = 10 %
