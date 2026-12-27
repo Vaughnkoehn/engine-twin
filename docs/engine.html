@@ -200,6 +200,7 @@ for (const sx of [-1, 1]) { const fx = sx < 0 ? -0.283 : 0.069;
     for (const d of [-1, 1]) add(g, box(0.022, 0.018, 0.004), strap, sx, yTop + 0.012, z + d * 0.0345);   // clamp ears that pinch the coil
   }
 }
+const thrA = {};                                                      // throttle lever, cable and knob, moved by setThrottle()
 // throttle cable handle (owner's west and south photos): a rusty round knob on a small rusty bracket at the south end of the coil plate, west of the intake
 { const rust = M(0x6b4a33, 0.9, 0.2), gt = grp('Throttle handle');
   { const bp = [[-0.3754, 1.2272], [-0.3344, 1.2272], [-0.2784, 1.1214], [-0.3754, 1.1214]];   // owner's red outline scaled to 75 % (he said it was too big) so the handle, 1 in below the top, lands half way up the coils; straight bottom, standing on top of the intake manifold with a 1 in overhang on its west side (manifold west face x -0.35)
@@ -211,8 +212,9 @@ for (const sx of [-1, 1]) { const fx = sx < 0 ? -0.283 : 0.069;
   cz(gt, 0.014, 0.008, mat.black, hx, hy, 0.2545);                // jam nut, north face of the bracket
   cz(gt, 0.014, 0.008, mat.black, hx, hy, 0.2815);                // jam nut, south face of the bracket
   cz(gt, 0.017, 0.022, mat.black, hx, hy, 0.307);                 // twist collar
-  cz(gt, 0.024, 0.03, M(0xb01c1c, 0.5, 0.1), hx, hy, 0.335);      // red knob
-  cz(gt, 0.0255, 0.006, M(0x8e1414, 0.5, 0.1), hx, hy, 0.3245); }   // knob skirt
+  thrA.knob = cz(gt, 0.024, 0.03, M(0xb01c1c, 0.5, 0.1), hx, hy, 0.335);      // red knob (slides out and in with the throttle)
+  thrA.rod = cz(gt, 0.0045, 1, chrome, hx, hy, 0.3175); thrA.rod.scale.y = 0.035;   // chrome plunger between the barrel and the knob
+  thrA.skirt = cz(gt, 0.0255, 0.006, M(0x8e1414, 0.5, 0.1), hx, hy, 0.3245); }   // knob skirt
 // air cleaner can and the mixer under it (centre over the gap between cylinders 2 and 3, z about -0.17)
 const ax = -0.275;   // owner's south-side photo: the air cleaner is centred on the intake centreline (about 15 mm east of it)
 const gac = grp('Air cleaner and mixer');
@@ -233,13 +235,15 @@ add(gac, cyl(0.06, 1.29 - fl1, 28), mat.dark, ax, (fl1 + 1.29) / 2, -0.17);     
 // and the cable runs straight from the lever top to the throttle cable handle (the cable is about 3/4 of the way up the coils)
 { const yL = (fb1 + fl0) / 2, xr = -0.36, yTopL = 1.2058, yCab = 1.2018, gl = grp('Throttle lever'), gcb = grp('Throttle cable');
   cx(gl, 0.004, 0.067, mat.steel, -0.3335, yL, -0.17);                                          // rod through the body, long enough to carry the lever clear of the flanges (flange edge x -0.35)
-  add(gl, box(0.004, yTopL - yL + 0.008, 0.014), mat.steel, xr - 0.002, (yL - 0.008 + yTopL) / 2, -0.17);   // lever, tall enough that the cable runs level to the handle (about 1.5 in above the rod)
-  cx(gl, 0.007, 0.004, mat.steel, xr - 0.0045, yL, -0.17);                                       // nut on the rod end
-  cx(gl, 0.003, 0.014, mat.steel, xr - 0.008, yTopL - 0.004, -0.17);                           // pin at the far (top) end of the lever, where the cable attaches
-  { const A = new THREE.Vector3(xr - 0.012, yTopL - 0.004, -0.17), B = new THREE.Vector3(-0.3627, yCab, 0.24), D = B.clone().sub(A).normalize(), C = A.clone().addScaledVector(D, 0.07);
-    strut(gcb, A.toArray(), C.toArray(), 0.0013, mat.steel);                    // bare inner wire near the lever
-    strut(gcb, C.toArray(), B.toArray(), 0.0045, mat.black);                    // black outer sheath
-    strut(gcb, C.toArray(), C.clone().addScaledVector(D, 0.012).toArray(), 0.0062, mat.steel); } }   // end ferrule where the sheath stops
+  const L = yTopL - 0.004 - yL, pv = new THREE.Group(); pv.position.set(xr, yL, -0.17); gl.add(pv);         // the lever turns about the rod (x axis)
+  add(pv, box(0.004, L + 0.012, 0.014), mat.steel, -0.002, (L - 0.004) / 2, 0);                         // lever plate
+  cx(pv, 0.007, 0.004, mat.steel, -0.0045, 0, 0);                                                       // nut on the rod end
+  cx(pv, 0.003, 0.014, mat.steel, -0.008, L, 0);                                                        // pin at the top end, where the cable attaches
+  const A0 = new THREE.Vector3(xr - 0.012, yL + L, -0.17), B = new THREE.Vector3(-0.3627, yCab, 0.24), D = B.clone().sub(A0).normalize(), C = A0.clone().addScaledVector(D, 0.07);
+  strut(gcb, C.toArray(), B.toArray(), 0.0045, mat.black);                                                // black outer sheath (fixed)
+  strut(gcb, C.toArray(), C.clone().addScaledVector(D, 0.012).toArray(), 0.0062, mat.steel);              // end ferrule where the sheath stops
+  const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0013, 1, 6), mat.steel); gcb.add(wire);   // bare inner wire, redrawn every frame from the sheath end to the pin
+  Object.assign(thrA, { pv, L, wire, C, xp: xr - 0.012, yL }); }
 
 // ---------- east side: exhaust manifold with a Y riser, riser, elbow and muffler ----------
 { // exhaust header built as PIPES (owner: "a little more pipey"), after the 3-piece NT855 header picture: two end pieces and a centre Y piece,
@@ -559,7 +563,18 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 's') heldS.s = false; });
 const hudEl = document.getElementById('hud');
 let acc = 0, ang = 0, shakeT = 0, lastFires = 0, puffAcc = 0, hudAt = 0;
-const solenoidRest = plunger.position.z;
+const solenoidRest = plunger.position.z, ZERO = new THREE.Vector3(), IDLE_DEG = -40, FULL_DEG = 20;
+// throttle lever (owner): leaned all the way NORTH = gas off (idle). Pulling the knob out (shortening the cable) swings the lever south = more speed.
+function setThrottle(thr) {
+  const L = thrA.L, th = (IDLE_DEG + (FULL_DEG - IDLE_DEG) * Math.max(0, Math.min(100, thr)) / 100) * Math.PI / 180;
+  thrA.pv.rotation.x = th;
+  const dz = L * (Math.sin(th) - Math.sin(IDLE_DEG * Math.PI / 180)), hh = (parts['Throttle handle'].userData.home || ZERO).z, hg = parts['Throttle cable'].userData.home || ZERO;
+  thrA.knob.position.z = 0.335 + dz - hh; thrA.skirt.position.z = 0.3245 + dz - hh;
+  thrA.rod.scale.y = 0.035 + dz; thrA.rod.position.z = 0.3175 + dz / 2 - hh;
+  const A = new THREE.Vector3(thrA.xp, thrA.yL + L * Math.cos(th), -0.17 + L * Math.sin(th)), d = A.clone().sub(thrA.C), len = d.length();
+  thrA.wire.position.copy(thrA.C).addScaledVector(d, 0.5).sub(hg); thrA.wire.quaternion.setFromUnitVectors(_up, d.normalize()); thrA.wire.scale.set(1, len, 1);
+}
+setThrottle(0);
 function stepModel() {
   const m = model, DT = 0.02; let starter = heldS.s;
   if (ctl.auto) { ctl.auto.t += DT; if (ctl.auto.t > 0.4) starter = true; if (m.rpm > 450) ctl.auto = null; else if (ctl.auto.t > 8.4) { ctl.auto = null; starter = false; ctl.msg = 'Start failed: no catch in 8 s (starter released)'; } }
@@ -581,6 +596,7 @@ function tick(dt, now) {
   const rpm = s.rpm; ang += rpm * Math.PI / 30 * dt;
   for (const sp of spinners) sp.g.rotation[sp.axis] = ang * sp.k;
   // starter: plunger pulls in, pinion slides into the ring gear and turns against it
+  setThrottle(s.thr);
   plunger.position.z = solenoidRest + 0.016 * Math.min(1, s.sol);
   pinion.position.z = 0.585 + 0.055 * Math.min(1, s.sol / 0.7);
   const phi = Math.atan2(0.342 - 0.364, -0.34 + 0.12);
