@@ -663,8 +663,8 @@ setThrottle(0);
 function stepModel() {
   const m = model, DT = 0.02; let starter = heldS.s;
   if (ctl.auto) { ctl.auto.t += DT; if (ctl.auto.t > 0.4) starter = true; if (m.rpm > 450) ctl.auto = null; else if (ctl.auto.t > 8.4) { ctl.auto = null; starter = false; ctl.msg = 'Start failed: no catch in 8 s (starter released)'; } }
-  const thr = m.thr, open = thr < ctl.thrTarget - 0.5, close = thr > ctl.thrTarget + 0.5;
-  m.step(DT, { starter, ign: ctl.ign, fuel: ctl.fuel, thr_open: open, thr_close: close, faults: ctl.faults });
+  m.thr = ctl.thrTarget;                                                                    // manual throttle cable: the lever follows the key at once (owner: instant), only the rpm lags
+  m.step(DT, { starter, ign: ctl.ign, fuel: ctl.fuel, thr_open: false, thr_close: false, faults: ctl.faults });
 }
 function pollLink(now) {
   if (!LINK || now - linkAt < 100) return; linkAt = now;
