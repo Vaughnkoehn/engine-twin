@@ -92,6 +92,7 @@ class EngineModel:
         self.theta = 0.0                                              # crank angle, rad, 0 = cylinder 1 firing TDC
         self.omega = 0.0                                              # rad/s
         self.rpm = 0.0; self.rpm_f = 0.0
+        self.pump = 0.0
         self.plate = 0.0                                              # throttle plate opening 0..1
         self.map_p = c["p_atm"]
         self.cool = 140.0 if not cold else 70.0
@@ -256,7 +257,8 @@ class EngineModel:
         tau = c["oil_tau_up"] if tgt > self.oil else c["oil_tau_down"]
         self.oil += (tgt - self.oil) * min(1.0, dt / tau)
         load = rpm / c["rated_rpm"]
-        flow = 0.0 if "nowater" in faults else (0.35 if "foulhx" in faults else 1.0)
+        self.pump = min(1.0, max(0.0, (rpm - 1150.0) / 100.0))           # well turbine pump lifts water only above about 1200 rpm (owner, Dec 27): 0 below 1150, full at 1250
+        flow = self.pump * (0.0 if "nowater" in faults else (0.35 if "foulhx" in faults else 1.0))
         heat_in = (0.63 * load + (0.2 if rpm > 0 else 0.0)) + (0.6 if ("overheat" in faults and rpm > 400) else 0.0)
         heat_out = 0.0067 * flow * (self.cool - c["well_f"]) * (1.0 if rpm > 0 else 0.1)   # no water moving past the exchanger when the pump is stopped
         self.cool += (heat_in - heat_out) * dt
@@ -273,4 +275,4 @@ class EngineModel:
         return {"rpm": self.rpm, "theta_deg": self.theta / DEG, "plate": self.plate, "map_kpa": self.map_p / 1000.0,
                 "oil_psi": self.oil, "cool_f": self.cool, "v_batt": self.v_batt, "i_start": self.i_start,
                 "sol": self.sol, "i_batt": self.i_batt, "i_amm": (self.i_batt + self.i_start) if self.i_start > 1.0 else self.i_batt, "vac_inhg": (self.c["p_atm"] - self.map_p) / 3386.39, "meshed": self.meshed, "contacts": self.contacts, "ign_ok": self.ign_ok,
-                "fuel_ok": self.fuel_ok, "thr": self.thr, "fires": sum(self.fire_count), "starter_abuse": self.starter_abuse, "t_gas": self.t_gas, "t_start": self.t_start}
+                "fuel_ok": self.fuel_ok, "thr": self.thr, "pump": self.pump, "fires": sum(self.fire_count), "starter_abuse": self.starter_abuse, "t_gas": self.t_gas, "t_start": self.t_start}

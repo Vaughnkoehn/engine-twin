@@ -36,7 +36,7 @@
       for (let k = 0; k < c.firing.length; k++) this.off[c.firing[k] - 1] = -k * (4.0 * Math.PI / c.n_cyl);
       this.cyl = []; for (let i = 0; i < c.n_cyl; i++) this.cyl.push({ p: 1.0e5, reg: 0, th: 0.0, m: 0.0, lit: false, q: 0.0, xb: 0.0, armed: false, v: 0.0, torque: 0.0 });
       this.rng = new Lcg(opts.seed);
-      this.theta = 0.0; this.omega = 0.0; this.rpm = 0.0; this.rpm_f = 0.0; this.plate = 0.0; this.map_p = c.p_atm;
+      this.theta = 0.0; this.omega = 0.0; this.rpm = 0.0; this.rpm_f = 0.0; this.plate = 0.0; this.pump = 0.0; this.map_p = c.p_atm;
       this.cool = cold ? 70.0 : 140.0; this.oil = 0.0; this.sol = 0.0; this.i_start = 0.0; this.v_batt = c.v_oc; this.t_start = 0.0;
       this.meshed = false; this.contacts = false; this.t_gas = 0.0; this.t_fric = 0.0; this.t_load = 0.0;
       this.ign_ok = false; this.fuel_ok = false; this.phi = 0.0; this.fuel_avail = 0.0;
@@ -156,7 +156,8 @@
       const tau = tgt > this.oil ? c.oil_tau_up : c.oil_tau_down;
       this.oil += (tgt - this.oil) * Math.min(1.0, dt / tau);
       const load = rpm / c.rated_rpm;
-      const flow = faults.has('nowater') ? 0.0 : (faults.has('foulhx') ? 0.35 : 1.0);
+      this.pump = Math.min(1.0, Math.max(0.0, (rpm - 1150.0) / 100.0));
+      const flow = this.pump * (faults.has('nowater') ? 0.0 : (faults.has('foulhx') ? 0.35 : 1.0));
       const heat_in = (0.63 * load + (rpm > 0 ? 0.2 : 0.0)) + ((faults.has('overheat') && rpm > 400) ? 0.6 : 0.0);
       const heat_out = 0.0067 * flow * (this.cool - c.well_f) * (rpm > 0 ? 1.0 : 0.1);
       this.cool += (heat_in - heat_out) * dt;
@@ -170,7 +171,7 @@
     snapshot() {
       return { rpm: this.rpm, theta_deg: this.theta / DEG, plate: this.plate, map_kpa: this.map_p / 1000.0, oil_psi: this.oil, cool_f: this.cool,
         v_batt: this.v_batt, i_start: this.i_start, sol: this.sol, i_batt: this.i_batt, i_amm: this.i_start > 1.0 ? this.i_batt + this.i_start : this.i_batt, vac_inhg: (this.c.p_atm - this.map_p) / 3386.39,
-        meshed: this.meshed, contacts: this.contacts, ign_ok: this.ign_ok, fuel_ok: this.fuel_ok, thr: this.thr,
+        meshed: this.meshed, contacts: this.contacts, ign_ok: this.ign_ok, fuel_ok: this.fuel_ok, thr: this.thr, pump: this.pump,
         fires: this.fire_count.reduce((a, b) => a + b, 0), starter_abuse: this.starter_abuse, t_gas: this.t_gas, t_start: this.t_start };
     }
   }
