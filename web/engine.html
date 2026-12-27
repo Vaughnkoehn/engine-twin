@@ -16,12 +16,31 @@
   #ed button{border:1px solid #8a959e;background:#f4f6f7;border-radius:7px;padding:7px 4px;font:inherit;cursor:pointer}
   #ed textarea{width:100%;height:96px;box-sizing:border-box;font:12px/1.3 ui-monospace,monospace;margin-top:6px}
   #ed .s{color:#566;font-size:12px}
-  #hudwrap{position:fixed;left:0;top:64px;transform:translateX(-102%);transition:transform .25s ease;z-index:5}
+  #hudwrap{position:fixed;left:0;top:0;bottom:0;width:min(90vw,352px);transform:translateX(-102%);transition:transform .28s cubic-bezier(.2,.8,.2,1);z-index:6;background:#fbfcfd;box-shadow:4px 0 24px rgba(20,30,40,.22);overflow:visible}
   #hudwrap.open{transform:none}
-  #hud{background:rgba(20,26,30,.9);color:#e8eef2;border-radius:0 10px 10px 0;padding:10px 12px;font:12px/1.45 ui-monospace,monospace;width:min(86vw,440px);box-sizing:border-box;white-space:pre-wrap}
-  #hud b{color:#ffd23f}
-  #hudtab{position:absolute;left:100%;top:0;border:1px solid #8a959e;border-left:0;background:#f4f6f7;color:#1d2328;border-radius:0 8px 8px 0;padding:10px 8px;font:inherit;cursor:pointer;writing-mode:vertical-rl}
+  #hud{height:100%;overflow-y:auto;box-sizing:border-box;padding:18px 16px 28px;color:#1d2328;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+  #hudtab{position:absolute;left:100%;top:76px;border:1px solid #8a959e;border-left:0;background:#fbfcfd;color:#1d2328;border-radius:0 10px 10px 0;padding:12px 9px;font:600 13px system-ui,sans-serif;cursor:pointer;writing-mode:vertical-rl;box-shadow:4px 2px 10px rgba(20,30,40,.15)}
   #hudtab.alert{background:#ffd23f;border-color:#a8841a}
+  .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .ph h2{margin:0;font:700 19px system-ui,sans-serif;letter-spacing:.2px}
+  .pill{padding:3px 11px;border-radius:99px;font:700 12px system-ui,sans-serif;letter-spacing:.6px;background:#e3e8ec;color:#4a5560}
+  .pill.run{background:#d5f0dc;color:#17692f}.pill.crank{background:#ffe9b3;color:#8a5a00}.pill.turn{background:#e3e8ec}
+  .sub{color:#6a7782;font-size:12px;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .m{background:#fff;border:1px solid #dde3e8;border-radius:10px;padding:9px 11px 10px}
+  .m .ml{font-size:11px;color:#6a7782;text-transform:uppercase;letter-spacing:.7px;font-weight:600}
+  .m .mv{margin:2px 0 6px;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums}.m .mv span{font-size:12px;font-weight:500;color:#6a7782;margin-left:4px}
+  .m .bar{height:5px;border-radius:3px;background:#e8edf0;overflow:hidden;position:relative}.m .bar i{display:block;height:100%;background:#3d7fc4;border-radius:3px;transition:width .12s}
+  .m.warn .bar i{background:#e0a020}.m.bad .bar i{background:#d23b2e}.m.bad .mv{color:#b3261e}
+  .m .bar i.mid{position:absolute}
+  .h3{font:700 12px system-ui,sans-serif;color:#6a7782;text-transform:uppercase;letter-spacing:.9px;margin:16px 0 7px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{padding:4px 10px;border-radius:99px;font-size:13px;background:#eef1f4;color:#55616c;border:1px solid #dde3e8}
+  .chip.on{background:#dcefff;color:#0d4f8c;border-color:#b6d8f5}.chip.good{background:#d5f0dc;color:#17692f;border-color:#b3dfc0}.chip.fault{background:#fde0dc;color:#b3261e;border-color:#f3b8b1}
+  #msg{margin-top:8px;color:#8a5a00;font-size:13px}
+  .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:13px}
+  kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 7px;border:1px solid #c3ccd3;border-bottom-width:2px;border-radius:6px;background:#fff;font:600 12px ui-monospace,monospace;color:#1d2328}
+  .tip{color:#6a7782;font-size:12px;margin-top:12px}
 </style></head><body>
 <div id="stage"></div>
 <div class="note">Cummins NT 855, engine only, real size (block about 1.14 m). Drag to orbit, scroll to zoom, right drag to pan.</div>
@@ -560,6 +579,44 @@ function water(pts, radius, color, kind) {
   water([[-0.14, 1.117, -0.52], [-0.14, 1.40, -0.52], [0.235, 1.40, -0.52], [0.235, 0.03, -0.52], [0.235, 0.03, 1.2], [0.235, -0.28, 1.2], [0.03, -0.28, 1.2]], 0.024, 0x59d68a, 'cool');   // coolant out of the head, down pipe A to the main pipe
   const hp = new THREE.CatmullRomCurve3([new THREE.Vector3(0.30, 0.92, -0.63), new THREE.Vector3(0.30, 0.98, -0.72), new THREE.Vector3(0.20, 1.03, -0.86), new THREE.Vector3(0.15, 1.12, -0.90)]).getPoints(10).map((v) => v.toArray());
   water([[0.03, -0.40, -0.40], [0.40, -0.40, -0.40], [0.40, -0.10, -0.40], [0.30, 0.10, -0.40], [0.30, 0.10, -0.63], [0.30, 0.90, -0.63]].concat(hp), 0.024, 0x59d68a, 'cool'); }   // coolant back up pipe B and the flex hose to the reservoir
+// ENGINE SOUND (Web Audio, synthesized, no files): firing pulses at 3 per crank turn through a low pass, exhaust and valve train noise, starter gear whine,
+// solenoid clunk. Starts on the first key press or tap (browsers need that), M mutes.
+const aud = { ctx: null, on: true, lastContacts: false };
+function audioStart() {
+  if (aud.ctx || !(window.AudioContext || window.webkitAudioContext)) return;
+  const c = aud.ctx = new (window.AudioContext || window.webkitAudioContext)(), mk = (t, f) => { const o = c.createOscillator(); o.type = t; o.frequency.value = f; o.start(); return o; };
+  const master = aud.master = c.createGain(); master.gain.value = 0.6; master.connect(c.destination);
+  const g = (v, dest) => { const n = c.createGain(); n.gain.value = v; n.connect(dest || master); return n; };
+  const lp = (f, dest) => { const n = c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.Q.value = 0.7; n.connect(dest || master); return n; };
+  aud.fireF = lp(300); aud.fireG = g(0, aud.fireF); aud.fireF.disconnect(); aud.fireF.connect(master);
+  aud.o1 = mk('sawtooth', 35); aud.o1.connect(aud.fireG); aud.o2 = mk('square', 70); aud.g2 = g(0, aud.fireF); aud.o2.connect(aud.g2);
+  aud.o3 = mk('sawtooth', 17.5); aud.g3 = g(0, aud.fireF); aud.o3.connect(aud.g3);                       // half firing frequency: cylinder to cylinder unevenness
+  const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  aud.noise = () => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; n.start(); return n; };
+  const n1 = aud.noise(); aud.exF = c.createBiquadFilter(); aud.exF.type = 'bandpass'; aud.exF.frequency.value = 400; aud.exF.Q.value = 0.6; aud.exG = g(0); n1.connect(aud.exF); aud.exF.connect(aud.exG);   // exhaust roar
+  const n2 = aud.noise(); const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; aud.vtG = g(0); n2.connect(hp); hp.connect(aud.vtG);                                       // valve train and mechanical hiss
+  aud.wh = mk('triangle', 300); aud.whG = g(0); aud.wh.connect(aud.whG);                                                                                                                                   // starter gear whine
+  aud.mo = mk('sawtooth', 40); aud.moF = lp(500); aud.moG = g(0, aud.moF); aud.mo.connect(aud.moG);                                                                                                       // starter motor growl
+}
+function clunk(level) { const c = aud.ctx; if (!c) return; const n = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * 0.15, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.02)); n.buffer = b; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const gg = c.createGain(); gg.gain.value = level; n.connect(f); f.connect(gg); gg.connect(aud.master); n.start(); }
+function audioUpdate(s, dt) {
+  if (!aud.ctx) return; const c = aud.ctx, t = c.currentTime, rpm = s.rpm, fire = s.fires !== lastFires || s.ign_ok && s.fuel_ok && rpm > 300, ok = aud.on && rpm > 3 ? 1 : 0;
+  aud.master.gain.setTargetAtTime(aud.on ? 0.6 : 0, t, 0.05);
+  const f = Math.max(1, rpm / 20) * (1 + 0.006 * (Math.random() - 0.5)), load = 0.35 + 0.65 * Math.min(1, s.plate * 1.4), running = rpm > 300 && s.ign_ok;
+  aud.o1.frequency.setTargetAtTime(f, t, 0.03); aud.o2.frequency.setTargetAtTime(f * 2, t, 0.03); aud.o3.frequency.setTargetAtTime(f / 2, t, 0.03);
+  const fg = ok * (running ? 0.16 * load : 0.05 * Math.min(1, rpm / 150));                                  // cranking is just the compression thumps
+  aud.fireG.gain.setTargetAtTime(fg, t, 0.04); aud.g2.gain.setTargetAtTime(fg * 0.5, t, 0.04); aud.g3.gain.setTargetAtTime(running ? fg * 0.35 : 0, t, 0.04);
+  aud.fireF.frequency.setTargetAtTime(running ? 250 + 650 * load * Math.min(1, rpm / 1800) : 160, t, 0.05);
+  aud.exF.frequency.setTargetAtTime(250 + rpm * 0.35, t, 0.05); aud.exG.gain.setTargetAtTime(ok * (running ? 0.10 * load : 0.01), t, 0.05);
+  aud.vtG.gain.setTargetAtTime(ok * Math.min(1, rpm / 1800) * 0.012 * (running ? 1 : 0.4), t, 0.05);
+  const st = s.contacts ? Math.min(1, s.i_start / 1200) : 0;                                                // starter: gear whine at the ring gear tooth rate (163 teeth) and a motor growl
+  aud.wh.frequency.setTargetAtTime(Math.max(60, 163 * rpm / 60), t, 0.02); aud.whG.gain.setTargetAtTime(s.meshed && rpm > 3 ? 0.025 * (0.3 + st) : 0, t, 0.03);
+  aud.mo.frequency.setTargetAtTime(30 + rpm * 14.8 / 60, t, 0.03); aud.moG.gain.setTargetAtTime(st * 0.18, t, 0.03);
+  if (s.contacts && !aud.lastContacts) clunk(0.9); if (!s.contacts && aud.lastContacts) clunk(0.4); aud.lastContacts = s.contacts;
+}
+addEventListener('keydown', (e) => { audioStart(); if (aud.ctx && aud.ctx.state === 'suspended') aud.ctx.resume(); if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && e.target.tagName !== 'TEXTAREA') aud.on = !aud.on; });
+addEventListener('pointerdown', () => { audioStart(); if (aud.ctx && aud.ctx.state === 'suspended') aud.ctx.resume(); });
 // exhaust puffs from the muffler end
 const puffs = []; { const pm = new THREE.SphereGeometry(1, 10, 8); for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(pm, new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; engine.add(m); puffs.push({ m, age: 9, life: 1, v: new THREE.Vector3() }); } }
 function puff() { const p = puffs.find((q) => q.age >= q.life); if (!p) return; p.age = 0; p.life = 0.7 + Math.random() * 0.5; p.m.position.set(1.215, 1.74, -0.03); p.v.set(1.0 + Math.random() * 0.8, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5); p.m.visible = true; }
@@ -617,7 +674,7 @@ function tick(dt, now) {
   let s = null;
   if (model) { acc += dt; let n = 0; while (acc >= 0.02 && n++ < 8) { stepModel(); acc -= 0.02; } if (acc > 0.02) acc = 0; s = model.snapshot(); }
   else if (live) s = live;
-  if (!s) { hudEl.textContent = LINK ? 'Waiting for the sim at ' + LINK + ' ...' : 'engine_model.js did not load (the model needs that file next to this page)'; return; }
+  if (!s) { if ($('src')) $('src').textContent = LINK ? 'Waiting for the sim at ' + LINK + ' ...' : 'engine_model.js did not load (it must sit next to this page)'; return; }
   const rpm = s.rpm; ang += rpm * Math.PI / 30 * dt;
   for (const sp of spinners) sp.g.rotation[sp.axis] = ang * sp.k;
   // starter: plunger pulls in, pinion slides into the ring gear and turns against it
@@ -634,6 +691,7 @@ function tick(dt, now) {
   const running = s.fires !== lastFires || rpm > 400, amp = rpm < 5 ? 0 : (0.0003 + 0.0011 * Math.min(1, rpm / 1800)) * (rpm > 300 ? 1 : 0.5);
   body.position.set(amp * Math.sin(shakeT * 3 + 1), amp * 0.7 * Math.sin(shakeT * 6), amp * 0.5 * Math.sin(shakeT * 3)); body.rotation.z = amp * 0.8 * Math.sin(shakeT * 3 + 2);
   // exhaust puffs: about one per 7 firings
+  audioUpdate(s, dt);
   const df = s.fires - lastFires; lastFires = s.fires; if (df > 0 && df < 400) puffAcc += df / 7; while (puffAcc >= 1) { puff(); puffAcc -= 1; }
   for (const p of puffs) { if (p.age >= p.life) { p.m.visible = false; continue; } p.age += dt; const t = p.age / p.life; p.m.position.addScaledVector(p.v, dt); p.v.y += 0.25 * dt; p.m.scale.setScalar(0.03 + 0.11 * t); p.m.material.opacity = 0.32 * (1 - t); }
   if (ctl.xray) { const f = Math.min(1.3, rpm / 1800), hue = 0.45 - 0.45 * Math.max(0, Math.min(1, (s.cool_f - 100) / 120));
@@ -641,18 +699,40 @@ function tick(dt, now) {
   hudTab.classList.toggle('alert', ctl.faults.size > 0 || !!ctl.msg);
   if (now - hudAt > 120 && ctl.hud) { hudAt = now; hud(s); }
 }
+const MET = [['rpm', 'Engine speed', 'rpm', 0, 2000], ['oil', 'Oil pressure', 'psi', 0, 80], ['wat', 'Water temp', '°F', 100, 250], ['vac', 'Gas vacuum', 'inHg', 0, 30], ['amm', 'Ammeter', 'A', -60, 60], ['bat', 'Battery', 'V', 8, 15], ['thr', 'Throttle', '%', 0, 100]];
+const KEYS = [['R', 'Auto start'], ['T', 'Stop'], ['S', 'Hold to crank'], ['I', 'Ignition on / off'], ['G', 'Gas valve open / closed'], [']  [', 'Throttle 1 %, with Shift 10 %'], ['X', 'X-ray: flywheel, starter, water'], ['M', 'Sound on / off'], ['D', 'Close this panel']];
+const FK = [['1', 'Low oil'], ['2', 'Overheat'], ['3', 'No water'], ['4', 'Fouled exchanger'], ['5', 'Weak battery'], ['6', 'Dead starter'], ['7', 'Overspeed'], ['8', 'No gas'], ['9', 'Misfire'], ['0', 'No spark'], ['C', 'Clear all faults']];
+hudEl.innerHTML = '<div class="ph"><h2>Engine</h2><span class="pill" id="pill">STOPPED</span></div><div class="sub" id="src"></div><div class="grid">'
+  + MET.map(([k, l, u]) => `<div class="m" id="m_${k}"><div class="ml">${l}</div><div class="mv"><b id="v_${k}">0</b><span>${u}</span></div><div class="bar"><i id="b_${k}" style="width:0"></i></div></div>`).join('')
+  + '</div><div class="h3">Status</div><div class="chips"><span class="chip" id="c_ign">Ignition</span><span class="chip" id="c_gas">Gas</span><span class="chip" id="c_str">Starter</span></div>'
+  + '<div class="h3">Faults</div><div class="chips" id="flt"></div><div id="msg"></div>'
+  + '<div class="h3">Keys</div><div class="keys">' + KEYS.map(([k, t]) => `<span><kbd>${k}</kbd></span><span>${t}</span>`).join('') + '</div>'
+  + '<div class="h3">Fault keys</div><div class="keys">' + FK.map(([k, t]) => `<span><kbd>${k}</kbd></span><span>${t}</span>`).join('') + '</div>'
+  + '<div class="tip">Faults and keys work on the built-in model. When linked to the real sim, the ladder runs the starter, gas and ignition.</div>';
+const $ = (id) => document.getElementById(id);
 function hud(s) {
-  const st = s.contacts ? 'CRANKING' : (s.rpm > 400 ? 'RUNNING' : (s.rpm > 5 ? 'TURNING OVER' : 'STOPPED'));
-  const f = [...ctl.faults]; const rows = [];
-  rows.push(`<b>${st}</b>   ${LINK ? (linkOk ? 'linked to sim' : 'sim not reachable') : 'built-in model (keys)'}`);
-  rows.push(`rpm ${s.rpm.toFixed(0).padStart(5)}   oil ${s.oil_psi.toFixed(1)} psi   water ${s.cool_f.toFixed(0)} F   vacuum ${s.vac_inhg.toFixed(1)} inHg`);
-  rows.push(`battery ${s.v_batt.toFixed(1)} V  ${(s.i_amm !== undefined ? s.i_amm : s.i_batt).toFixed(0)} A (ammeter)${s.i_start > 5 ? '  starter ' + s.i_start.toFixed(0) + ' A' : ''}`);
-  rows.push(`throttle ${s.thr.toFixed(0)}%   ignition ${s.ign_ok ? 'firing' : (ctl.ign && !LINK ? 'on' : 'off')}   gas ${s.fuel_ok ? 'open' : 'closed'}`);
-  if (f.length) rows.push('faults: ' + f.join(', '));
-  if (ctl.msg) rows.push(ctl.msg);
-  rows.push('R start  T stop  hold S crank  I ign  G gas  [ ] throttle 1% (shift 10%)  X x-ray (flywheel, water)  D close this panel');
-  rows.push('faults: 1 low oil 2 overheat 3 no water 4 fouled hx 5 weak batt 6 dead starter 7 overspeed 8 no gas 9 misfire 0 no spark  C clear');
-  hudEl.innerHTML = rows.join('\n');
+  const run = s.rpm > 400, st = s.contacts ? 'CRANKING' : (run ? 'RUNNING' : (s.rpm > 5 ? 'TURNING' : 'STOPPED'));
+  const pill = $('pill'); pill.textContent = st; pill.className = 'pill ' + (s.contacts ? 'crank' : (run ? 'run' : 'turn'));
+  $('src').textContent = LINK ? (linkOk ? 'Linked to the engine sim' : 'Sim not reachable at ' + LINK) : 'Built-in engine model, keyboard controlled';
+  const amm = s.i_amm !== undefined ? s.i_amm : s.i_batt;
+  const val = { rpm: s.rpm, oil: s.oil_psi, wat: s.cool_f, vac: s.vac_inhg, amm, bat: s.v_batt, thr: s.thr };
+  const fmt = { rpm: 0, oil: 1, wat: 0, vac: 1, amm: 0, bat: 1, thr: 0 };
+  for (const [k, , , lo, hi] of MET) {
+    $('v_' + k).textContent = val[k].toFixed(fmt[k]); const f = Math.max(0, Math.min(1, (val[k] - lo) / (hi - lo))), bar = $('b_' + k);
+    if (k === 'amm') { bar.style.width = Math.abs(f - 0.5) * 100 + '%'; bar.style.marginLeft = (f < 0.5 ? f : 0.5) * 100 + '%'; } else bar.style.width = f * 100 + '%';
+    let cls = '';
+    if (k === 'oil' && run) cls = s.oil_psi < 15 ? 'bad' : (s.oil_psi < 25 && s.rpm > 1000 ? 'warn' : '');
+    if (k === 'wat') cls = s.cool_f > 210 ? 'bad' : (s.cool_f > 195 ? 'warn' : '');
+    if (k === 'bat') cls = s.v_batt < 9 && s.contacts ? 'warn' : '';
+    $('m_' + k).className = 'm ' + cls;
+  }
+  $('v_bat').nextSibling.textContent = s.i_start > 5 ? 'V  (starter ' + s.i_start.toFixed(0) + ' A)' : 'V';
+  const chip = (id, txt, cls) => { const e = $(id); e.textContent = txt; e.className = 'chip ' + cls; };
+  chip('c_ign', s.ign_ok ? 'Ignition firing' : (ctl.ign && !LINK ? 'Ignition on' : 'Ignition off'), s.ign_ok ? 'good' : (ctl.ign && !LINK ? 'on' : ''));
+  chip('c_gas', s.fuel_ok ? 'Gas open' : 'Gas closed', s.fuel_ok ? 'on' : '');
+  chip('c_str', s.contacts ? 'Starter engaged' : (s.meshed ? 'Pinion in mesh' : 'Starter idle'), s.contacts ? 'on' : '');
+  const f = [...ctl.faults]; $('flt').innerHTML = f.length ? f.map((x) => `<span class="chip fault">${x}</span>`).join('') : '<span class="chip">None</span>';
+  $('msg').textContent = ctl.msg || '';
 }
 const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]], meter: [[-2.6, 1.0, -3.4], [-0.12, -0.2, -2.8]], tee: [[-2.4, 0.8, -6.6], [-0.12, -0.2, -5.0]], tank: [[-2.5, 1.4, -1.0], [1.4, 0.2, -3.6]], gas: [[-2.8, 1.0, 1.4], [-0.8, 0.9, -0.2]], starter: [[-1.35, 0.6, 0.1], [-0.25, 0.36, 0.62]] };
 const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
