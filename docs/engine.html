@@ -595,7 +595,7 @@ function audioStart() {
   aud.o1 = mk('sawtooth', 35); aud.o1.connect(aud.fireG); aud.o2 = mk('square', 70); aud.g2 = g(0, aud.fireF); aud.o2.connect(aud.g2);
   aud.o3 = mk('sawtooth', 17.5); aud.g3 = g(0, aud.fireF); aud.o3.connect(aud.g3);                       // half firing frequency: cylinder to cylinder unevenness
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  aud.noise = () => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; n.start(); return n; };
+  aud.nbuf = nb; aud.noise = () => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; n.start(); return n; };
   const n1 = aud.noise(); aud.exF = c.createBiquadFilter(); aud.exF.type = 'bandpass'; aud.exF.frequency.value = 400; aud.exF.Q.value = 0.6; aud.exG = g(0); n1.connect(aud.exF); aud.exF.connect(aud.exG);   // exhaust roar
   const n2 = aud.noise(); const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; aud.vtG = g(0); n2.connect(hp); hp.connect(aud.vtG);                                       // valve train and mechanical hiss
   aud.wh = mk('triangle', 300); aud.whG = g(0); aud.wh.connect(aud.whG);                                                                                                                                   // starter gear whine
@@ -603,20 +603,45 @@ function audioStart() {
 }
 function clunk(level) { const c = aud.ctx; if (!c) return; const n = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * 0.15, c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.02)); n.buffer = b; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const gg = c.createGain(); gg.gain.value = level; n.connect(f); f.connect(gg); gg.connect(aud.master); n.start(); }
+// Per-event sounds for low rpm (cranking, catch, first fires): one thump per cylinder event (every 120 deg of crank, from the model's crank angle),
+// a hard low boom with a crack when the cylinder fired, a soft dull chuff when it was only compression. Pitch and level vary a little each time.
+function eventSnd(when, fired, rpm) {
+  const c = aud.ctx, jit = 0.8 + Math.random() * 0.4, o = c.createBufferSource(); o.buffer = aud.nbuf; o.playbackRate.value = 0.6 + Math.random() * 0.5;
+  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = (fired ? 420 + rpm * 0.6 : 200) * jit; const g = c.createGain();
+  const lvl = (fired ? 0.55 : 0.2) * jit, dec = fired ? 0.11 : 0.06;
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(lvl, when + 0.004); g.gain.exponentialRampToValueAtTime(0.001, when + dec);
+  o.connect(f); f.connect(g); g.connect(aud.master); o.start(when, Math.random()); o.stop(when + dec + 0.02);
+  const t = c.createOscillator(), tg = c.createGain(); t.type = 'sine'; t.frequency.setValueAtTime((fired ? 85 : 55) * jit, when); t.frequency.exponentialRampToValueAtTime(fired ? 38 : 30, when + dec);   // body thump
+  tg.gain.setValueAtTime(0, when); tg.gain.linearRampToValueAtTime(fired ? 0.5 : 0.18, when + 0.004); tg.gain.exponentialRampToValueAtTime(0.001, when + dec + 0.03); t.connect(tg); tg.connect(aud.master); t.start(when); t.stop(when + dec + 0.05);
+  if (fired) { const k = c.createBufferSource(); k.buffer = aud.nbuf; const kf = c.createBiquadFilter(); kf.type = 'bandpass'; kf.frequency.value = 1400 * jit; kf.Q.value = 0.8; const kg = c.createGain();       // crack of the burn
+    kg.gain.setValueAtTime(0, when); kg.gain.linearRampToValueAtTime(0.12, when + 0.002); kg.gain.exponentialRampToValueAtTime(0.001, when + 0.035); k.connect(kf); kf.connect(kg); kg.connect(aud.master); k.start(when, Math.random()); k.stop(when + 0.05); }
+}
+function ping() { const c = aud.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 2100; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07); o.connect(g); g.connect(aud.master); o.start(t); o.stop(t + 0.09); }   // pinion meets ring gear
+function ratchet() { const c = aud.ctx, t = c.currentTime, n = c.createBufferSource(); n.buffer = aud.nbuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2800; f.Q.value = 2; const g = c.createGain();
+  for (let i = 0; i < 9; i++) g.gain.setValueAtTime(i % 2 ? 0.02 : 0.16, t + i * 0.014); g.gain.setValueAtTime(0.001, t + 0.14); n.connect(f); f.connect(g); g.connect(aud.master); n.start(t, Math.random()); n.stop(t + 0.15); }   // overrunning clutch ratchets as the engine catches
 function audioUpdate(s, dt) {
   if (!aud.ctx) return; const c = aud.ctx, t = c.currentTime, rpm = s.rpm, fire = s.fires !== lastFires || s.ign_ok && s.fuel_ok && rpm > 300, ok = aud.on && rpm > 3 ? 1 : 0;
   aud.master.gain.setTargetAtTime(aud.on ? 0.6 : 0, t, 0.05);
   const f = Math.max(1, rpm / 20) * (1 + 0.006 * (Math.random() - 0.5)), load = 0.35 + 0.65 * Math.min(1, s.plate * 1.4), running = rpm > 300 && s.ign_ok;
   aud.o1.frequency.setTargetAtTime(f, t, 0.03); aud.o2.frequency.setTargetAtTime(f * 2, t, 0.03); aud.o3.frequency.setTargetAtTime(f / 2, t, 0.03);
-  const fg = ok * (running ? 0.16 * load : 0.05 * Math.min(1, rpm / 150));                                  // cranking is just the compression thumps
-  aud.fireG.gain.setTargetAtTime(fg, t, 0.04); aud.g2.gain.setTargetAtTime(fg * 0.5, t, 0.04); aud.g3.gain.setTargetAtTime(running ? fg * 0.35 : 0, t, 0.04);
+  const blend = Math.max(0, Math.min(1, (rpm - 320) / 300));                                                  // below about 320 rpm the continuous tone is off and each event is its own thump
+  const fg = ok * blend * (running ? 0.16 * load : 0.05);
+  aud.fireG.gain.setTargetAtTime(fg, t, 0.04); aud.g2.gain.setTargetAtTime(fg * 0.5, t, 0.04); aud.g3.gain.setTargetAtTime(running ? fg * 0.35 * blend : 0, t, 0.04);
   aud.fireF.frequency.setTargetAtTime(running ? 250 + 650 * load * Math.min(1, rpm / 1800) : 160, t, 0.05);
   aud.exF.frequency.setTargetAtTime(250 + rpm * 0.35, t, 0.05); aud.exG.gain.setTargetAtTime(ok * (running ? 0.10 * load : 0.01), t, 0.05);
   aud.vtG.gain.setTargetAtTime(ok * Math.min(1, rpm / 1800) * 0.012 * (running ? 1 : 0.4), t, 0.05);
   const st = s.contacts ? Math.min(1, s.i_start / 1200) : 0;                                                // starter: gear whine at the ring gear tooth rate (163 teeth) and a motor growl
   aud.wh.frequency.setTargetAtTime(Math.max(60, 163 * rpm / 60), t, 0.02); aud.whG.gain.setTargetAtTime(s.meshed && rpm > 3 ? 0.025 * (0.3 + st) : 0, t, 0.03);
   aud.mo.frequency.setTargetAtTime(30 + rpm * 14.8 / 60, t, 0.03); aud.moG.gain.setTargetAtTime(st * 0.18, t, 0.03);
-  if (s.contacts && !aud.lastContacts) clunk(0.9); if (!s.contacts && aud.lastContacts) clunk(0.4); aud.lastContacts = s.contacts;
+  if (s.contacts && !aud.lastContacts) clunk(0.9); if (!s.contacts && aud.lastContacts) { clunk(0.4); if (rpm > 350) ratchet(); } aud.lastContacts = s.contacts;
+  if (s.meshed && !aud.lastMesh) ping(); aud.lastMesh = s.meshed;
+  // event thumps, one per 120 deg of crank (cylinder event); rpm above about 600 uses the continuous tone instead
+  const th = s.theta_deg, nf = s.fires - (aud.fires === undefined ? s.fires : aud.fires);
+  if (aud.th !== undefined && aud.on && rpm > 3 && rpm < 650) {
+    const n = (Math.floor(th / 120) - Math.floor(aud.th / 120) + 6) % 6, d = ((th - aud.th) % 720 + 720) % 720;
+    if (d < 360) for (let i = 0; i < n; i++) eventSnd(t + 0.005 + (i + 1) / (n + 1) * Math.max(dt, 0.016), i < nf, rpm);
+  }
+  aud.th = th; aud.fires = s.fires;
 }
 addEventListener('keydown', (e) => { audioStart(); if (aud.ctx && aud.ctx.state === 'suspended') aud.ctx.resume(); if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && e.target.tagName !== 'TEXTAREA') aud.on = !aud.on; });
 addEventListener('pointerdown', () => { audioStart(); if (aud.ctx && aud.ctx.state === 'suspended') aud.ctx.resume(); });
