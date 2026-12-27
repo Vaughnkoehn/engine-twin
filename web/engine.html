@@ -16,19 +16,23 @@
   #ed button{border:1px solid #8a959e;background:#f4f6f7;border-radius:7px;padding:7px 4px;font:inherit;cursor:pointer}
   #ed textarea{width:100%;height:96px;box-sizing:border-box;font:12px/1.3 ui-monospace,monospace;margin-top:6px}
   #ed .s{color:#566;font-size:12px}
+  #hud{position:fixed;left:12px;top:64px;background:rgba(20,26,30,.82);color:#e8eef2;border-radius:8px;padding:8px 10px;font:12px/1.45 ui-monospace,monospace;max-width:440px;white-space:pre-wrap;pointer-events:none}
+  #hud b{color:#ffd23f}
 </style></head><body>
 <div id="stage"></div>
 <div class="note">Cummins NT 855, engine only, real size (block about 1.14 m). Drag to orbit, scroll to zoom, right drag to pan.</div>
+<div id="hud"></div>
 <div id="ed"><b id="edName">Edit mode: click a part</b><div class="s" id="edOff">Drag the arrows, or nudge with the buttons. Arrow keys: west/east, north/south; PageUp/PageDown: up/down. Shift = 10 mm.</div>
   <div class="g"><button data-n="x-">west</button><button data-n="z-">north</button><button data-n="y+">up</button><button data-n="x+">east</button><button data-n="z+">south</button><button data-n="y-">down</button></div>
   <div class="g"><button id="edStep">step 1 mm</button><button id="edRes">reset part</button><button id="edResAll">reset all</button></div>
   <button id="edCopy" style="width:100%">Copy changes</button><textarea id="edOut" readonly placeholder="Moved parts will be listed here"></textarea></div>
 <div class="bar" id="bar">
-  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button><button data-v="meter">Meter</button><button data-v="tee">Pipe end</button><button data-v="gas">Gas pipe</button><button data-v="tank">Tank</button>
+  <button data-v="west">West</button><button data-v="east">East</button><button data-v="north">North</button><button data-v="south">South</button><button data-v="top">Top</button><button data-v="iso">Iso</button><button data-v="manifold">Manifold</button><button data-v="flanges">Flanges</button><button data-v="coils">Coils</button><button data-v="drive">Driveline</button><button data-v="meter">Meter</button><button data-v="tee">Pipe end</button><button data-v="gas">Gas pipe</button><button data-v="starter">Starter</button><button data-v="tank">Tank</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+<script src="engine_model.js"></script>
 <script>
 // Engine-local coordinates in metres: x east, z south (the engine faces north, -z), y up, y = 0 at the bottom of the oil pan,
 // z = 0 at the middle of the block. West photo scale 500 px/m (u -> z = (u - 753.5)/500, v -> y = (1058 - v)/500).
@@ -79,6 +83,10 @@ const floor = add(scene, new THREE.PlaneGeometry(40, 40), mat.floor, 0, -0.55, 0
 
 
 const engine = new THREE.Group(); scene.add(engine);
+const spinners = [];                                                    // rotating parts: {g, axis, k} turns with the crank angle times k
+function spinner(x, y, z, axis = 'z', k = 1) { const g = new THREE.Group(); g.position.set(x, y, z); engine.add(g); spinners.push({ g, axis, k }); return g; }
+const markM = M(0xe9e4cf, 0.6, 0.05);
+const N1 = 163, N2 = 11, MOD = 0.00254, RING_R = N1 * MOD / 2, PIN_R = N2 * MOD / 2;   // ring gear and starter pinion teeth, module 2.54 mm (centre distance 0.221 m)
 // pickable parts for Edit mode: each is a group at the origin whose children keep their absolute engine coordinates, so its position is the offset
 const parts = {};
 const grp = (name) => { const g = new THREE.Group(); g.userData.part = name; engine.add(g); parts[name] = g; return g; };
@@ -294,19 +302,25 @@ add(engine, cyl(0.014, 0.03, 10), mat.zinc, 0.12, 0.235, 0.38);
 add(engine, box(0.03, 0.27, 0.5), mat.black, -0.298, 0.65, 0.245);                    // black panel
 add(engine, box(0.03, 0.12, 0.3), mat.black, -0.298, 0.5, 0.5);                       // panel tail
 const gauges = [];
-function dial(label, z, max, unit) {
+function dial(label, z, lo, hi, unit, ticks) {
   const g = new THREE.Group(); g.position.set(-0.322, 0.728, z); g.rotation.y = -Math.PI / 2; engine.add(g);
   const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d');
   k.fillStyle = '#efece0'; k.beginPath(); k.arc(64, 64, 62, 0, 7); k.fill(); k.strokeStyle = '#222'; k.fillStyle = '#222'; k.lineWidth = 2;
   for (let i = 0; i <= 10; i++) { const a = 2.36 - i * 0.472; k.beginPath(); k.moveTo(64 - Math.sin(a) * 50, 64 - Math.cos(a) * 50); k.lineTo(64 - Math.sin(a) * 58, 64 - Math.cos(a) * 58); k.stroke(); }
-  k.font = 'bold 18px sans-serif'; k.textAlign = 'center'; k.fillText(label, 64, 96); k.font = '12px sans-serif'; k.fillText(unit, 64, 112);
+  k.textAlign = 'center'; k.font = 'bold 11px sans-serif';
+  for (const [v, t] of ticks) { const a = 2.36 - (v - lo) / (hi - lo) * 4.72; k.fillText(t, 64 - Math.sin(a) * 38, 64 - Math.cos(a) * 38 + 4); }
+  k.font = 'bold 14px sans-serif'; k.fillText(label, 64, 96); k.font = '11px sans-serif'; k.fillText(unit, 64, 112);
   add(g, cyl(0.036, 0.025, 28), M(0x888a8c, 0.3, 0.9)).rotation.x = Math.PI / 2;
   const f = new THREE.Mesh(new THREE.CircleGeometry(0.031, 28), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); f.position.z = 0.014; g.add(f);
   const pivot = new THREE.Group(); pivot.position.z = 0.02; g.add(pivot);
   const n = new THREE.Mesh(box(0.003, 0.027, 0.002), new THREE.MeshBasicMaterial({ color: 0xc0281c })); n.position.y = 0.012; pivot.add(n);
-  gauges.push({ pivot, max });
+  const gg = { pivot, lo, hi, v: lo }; gauges.push(gg); return gg;
 }
-dial('OIL', 0.053, 80, 'psi'); dial('WATER', 0.125, 250, 'F'); dial('VOLTS', 0.196, 16, 'V'); dial('RPM', 0.268, 2000, 'rpm');
+// owner: from north to south on the panel above the Altronic: ammeter, oil pressure, water temp, gas vacuum
+const gAmm = dial('AMMETER', 0.053, -60, 60, 'amps', [[-60, '-60'], [0, '0'], [60, '60']]);
+const gOil = dial('OIL PRESS', 0.125, 0, 80, 'psi', [[0, '0'], [40, '40'], [80, '80']]);
+const gWat = dial('WATER TEMP', 0.196, 100, 250, 'F', [[100, '100'], [175, '175'], [250, '250']]);
+const gVac = dial('VACUUM', 0.268, 0, 30, 'inHg', [[0, '0'], [15, '15'], [30, '30']]);
 add(engine, box(0.07, 0.15, 0.235), mat.grey, -0.345, 0.595, 0.26);                  // Altronic CD200
 { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
   g.fillStyle = '#d9d3b4'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#222'; g.font = 'bold 34px sans-serif'; g.fillText('ALTRONIC', 22, 55);
@@ -315,22 +329,41 @@ add(engine, box(0.07, 0.15, 0.235), mat.grey, -0.345, 0.595, 0.26);             
   lab.position.set(-0.3815, 0.6, 0.26); lab.rotation.y = -Math.PI / 2; engine.add(lab); }
 cz(engine, 0.085, 0.26, mat.dark, -0.34, 0.342, 0.31);                                // starter
 cz(engine, 0.055, 0.1, mat.steel, -0.34, 0.342, 0.5);
+cz(engine, 0.012, 0.06, mat.steel, -0.34, 0.342, 0.58);                                   // pinion shaft
+const solenoid = cz(engine, 0.042, 0.13, M(0x2c2f33, 0.6, 0.4), -0.34, 0.455, 0.25);        // starter solenoid on top of the motor
+const plunger = cz(engine, 0.014, 0.06, mat.zinc, -0.34, 0.455, 0.145);                      // plunger rod out the back, pulls in when the starter is energised
+cz(engine, 0.02, 0.012, M(0xb9822f, 0.4, 0.7), -0.34, 0.50, 0.30);                          // battery terminal stud
+const pinion = new THREE.Group(); pinion.position.set(-0.34, 0.342, 0.585); engine.add(pinion);
+{ cz(pinion, PIN_R - 0.0025, 0.03, mat.steel, 0, 0, 0); const tg = box(0.0042, 0.0065, 0.03);
+  for (let i = 0; i < N2; i++) { const a = i * 2 * Math.PI / N2, r = PIN_R - 0.0025 + 0.0033, t = add(pinion, tg, M(0xaab0b5, 0.35, 0.85), Math.cos(a) * r, Math.sin(a) * r, 0); t.rotation.z = a - Math.PI / 2; } }
 add(engine, box(0.12, 0.2, 0.23), mat.red, -0.31, 0.09, -0.19);                        // red oil filter housing
 cx(engine, 0.045, 0.02, M(0xc9a44a, 0.3, 0.5), -0.375, 0.09, -0.19);
 hose(engine, [[-0.3, 1.0, -0.02], [-0.33, 0.95, 0.08], [-0.33, 0.85, 0.2], [-0.3, 0.8, 0.22]], 0.007, M(0x5d8bb5, 0.5, 0.1));        // blue line
 
 // ---------- north end: front cover and pulleys; south end: flywheel housing ----------
 add(engine, box(0.346, 0.5, 0.07), mat.paint, -0.107, 0.5, -0.605);                            // front cover
-cz(engine, 0.12, 0.08, mat.dark, -0.12, 0.364, -0.68);                                       // crank pulley
-cz(engine, 0.085, 0.07, mat.dark, -0.12, 0.63, -0.72);                                    // double groove pulleys on the west
-cz(engine, 0.065, 0.06, mat.dark, -0.12, 0.63, -0.775);
-cz(engine, 0.04, 0.24, mat.steel, -0.12, 0.63, -0.68);
+{ const cp = spinner(-0.12, 0.364, -0.68); cz(cp, 0.12, 0.08, mat.dark, 0, 0, 0);                        // crank pulley, turns with the crank
+  add(cp, box(0.022, 0.016, 0.083), markM, 0, 0.114, 0);                                                    // paint mark on the rim so the turning shows
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; cz(cp, 0.009, 0.012, mat.steel, Math.cos(a) * 0.07, Math.sin(a) * 0.07, -0.045); } }
+{ const wp = spinner(-0.12, 0.63, -0.72, 'z', 1.41);                                                     // water pump pulleys (about 1.41 x crank speed, estimate)
+  cz(wp, 0.085, 0.07, mat.dark, 0, 0, 0); cz(wp, 0.065, 0.06, mat.dark, 0, 0, -0.055); cz(wp, 0.04, 0.24, mat.steel, 0, 0, 0.04);
+  add(wp, box(0.018, 0.014, 0.072), markM, 0, 0.082, 0); add(wp, box(0.016, 0.012, 0.062), markM, 0.062, 0, -0.055); }
 add(engine, box(0.2, 0.2, 0.16), mat.paintLt, -0.08, 0.63, -0.66);
-cz(engine, 0.2825, 0.23, mat.paint, -0.12, 0.364, 0.68);                                         // flywheel housing
+const housingMat = mat.paint.clone(), flangeBoxMat = mat.paintLt.clone();                          // cloned so the X key can make them see-through
+cz(engine, 0.2825, 0.23, housingMat, -0.12, 0.364, 0.68);                                         // flywheel housing
 cz(engine, 0.255, 0.03, M(0xb59a68, 0.5, 0.5), -0.12, 0.364, 0.81);                            // flange face
-add(engine, box(0.1, 0.5, 0.18), mat.paintLt, -0.33, 0.364, 0.68);                       // square flange on the west side
+add(engine, box(0.1, 0.5, 0.18), flangeBoxMat, -0.33, 0.364, 0.68);                       // square flange on the west side
 add(engine, box(0.01, 0.2, 0.1), M(0x2a2a28, 0.9, 0.2), -0.385, 0.44, 0.68);             // its pocket
-cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                                         // output stub
+{ const os = spinner(-0.12, 0.364, 0.835); cz(os, 0.05, 0.05, mat.steel, 0, 0, 0); add(os, box(0.012, 0.014, 0.052), markM, 0, 0.05, 0); }   // output stub with a key mark
+// flywheel with ring gear inside the housing (visible with the X key): 163 teeth, module 2.54 mm so the 11 tooth starter pinion sits 0.221 m from the crank axis
+{ const fw = spinner(-0.12, 0.364, 0.64), iron = M(0x4b4b48, 0.5, 0.7);
+  cz(fw, RING_R - 0.003, 0.03, iron, 0, 0, 0); cz(fw, 0.12, 0.05, iron, 0, 0, -0.01); cz(fw, 0.06, 0.09, M(0x6a6c6e, 0.4, 0.8), 0, 0, 0.02);
+  const tg = box(0.0042, 0.0065, 0.03), im = new THREE.InstancedMesh(tg, M(0x8e9094, 0.4, 0.85), N1), mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < N1; i++) { const a = i * 2 * Math.PI / N1, r = RING_R - 0.003 + 0.0033; e.set(0, 0, a - Math.PI / 2); q.setFromEuler(e); mx.compose(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, mx); }
+  fw.add(im);
+  add(fw, box(0.012, 0.05, 0.004), markM, 0, 0.16, 0.026);                                          // timing mark on the flywheel face
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; cz(fw, 0.008, 0.008, mat.steel, Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.026); } }
+
 
 // ---------- driveline (4 ft) and right angle gearhead: FIRST PASS from the site model's layout, to be refined from the owner's photos ----------
 { const dx = -0.12, dy = 0.364, gd = grp('Driveline'), rustLt = M(0x93593a, 0.95, 0.2), blue = M(0x2f5f8f, 0.7, 0.2);
@@ -492,7 +525,92 @@ cz(engine, 0.05, 0.05, mat.steel, -0.12, 0.364, 0.835);                         
 let rpm = 1250;
 function needle() { const f = [45 / 80, 190 / 250, 13.8 / 16, rpm / 2000]; gauges.forEach((g, i) => { g.pivot.rotation.z = 2.36 - f[i] * 4.72; }); }
 needle();
-const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]], meter: [[-2.6, 1.0, -3.4], [-0.12, -0.2, -2.8]], tee: [[-2.4, 0.8, -6.6], [-0.12, -0.2, -5.0]], tank: [[-2.5, 1.4, -1.0], [1.4, 0.2, -3.6]], gas: [[-2.6, 0.9, 0.6], [-0.4, 0.6, -0.5]] };
+// ---------- animation: spinning parts, starter, gauges, exhaust puffs, shake. Driven by the built-in model (keys) or by the real sim (?link=http://127.0.0.1:5021) ----------
+function wrapSpin(g, ax, ay, az, axis, k) { const pv = new THREE.Group(); pv.position.set(ax, ay, az); g.children.slice().forEach((ch) => { ch.position.sub(pv.position); pv.add(ch); }); g.add(pv); spinners.push({ g: pv, axis, k }); return pv; }
+wrapSpin(parts['Driveline'], -0.12, 0.364, 0, 'z', 1);                         // whole driveline turns at crank speed (gearhead ratio is 1 : 1 as a placeholder)
+{ const pv = wrapSpin(parts['Well drive line'], -0.12, 0, 2.84, 'y', 1); add(pv, box(0.01, 0.16, 0.01), markM, 0.03, -0.3, 0); }   // vertical shaft with a mark
+// parts that sit on the engine shake with it; the stand, pipes, tanks and gearhead stay still
+const body = new THREE.Group(); engine.add(body);
+const STILL = new Set(['Stand', 'Coolant reservoir', 'Well pipe', 'Gearbox', 'Gearbox frame', 'Oil dripper', 'Oil supply drum', 'Cooling pipes', 'Water main north', 'Water tank', 'Engine brackets', 'Well drive line', 'Muffler post', 'Gas pipe']);
+engine.children.slice().forEach((ch) => { if (ch !== body && !(ch.userData.part && STILL.has(ch.userData.part))) body.add(ch); });
+// exhaust puffs from the muffler end
+const puffs = []; { const pm = new THREE.SphereGeometry(1, 10, 8); for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(pm, new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; engine.add(m); puffs.push({ m, age: 9, life: 1, v: new THREE.Vector3() }); } }
+function puff() { const p = puffs.find((q) => q.age >= q.life); if (!p) return; p.age = 0; p.life = 0.7 + Math.random() * 0.5; p.m.position.set(1.215, 1.74, -0.03); p.v.set(1.0 + Math.random() * 0.8, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5); p.m.visible = true; }
+// state and inputs
+const LINK = Q.get('link');                                                        // follow the real sim instead of the built-in model
+const HAVE = typeof EngineSim !== 'undefined';
+let model = (!LINK && HAVE) ? new EngineSim.EngineModel({ cold: true }) : null, live = null, linkOk = false, linkAt = 0;
+const ctl = { ign: false, fuel: false, crank: false, auto: null, thrTarget: 0, faults: new Set(), hud: true, xray: false, msg: '' };
+const FKEYS = { 1: 'lowoil', 2: 'overheat', 3: 'nowater', 4: 'foulhx', 5: 'weakbattery', 6: 'nostart', 7: 'overspeed', 8: 'nofuel', 9: 'misfire', 0: 'stall' };
+const heldS = { s: false };
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') { if (!heldS.s) { heldS.s = true; ctl.msg = ''; } }
+  else if (k === 'r') { ctl.ign = true; ctl.fuel = true; ctl.auto = { t: 0 }; ctl.msg = ''; }
+  else if (k === 't') { ctl.ign = false; ctl.fuel = false; ctl.auto = null; ctl.thrTarget = 0; }
+  else if (k === 'i') ctl.ign = !ctl.ign; else if (k === 'g') ctl.fuel = !ctl.fuel;
+  else if (k === ']') ctl.thrTarget = Math.min(100, ctl.thrTarget + 10); else if (k === '[') ctl.thrTarget = Math.max(0, ctl.thrTarget - 10);
+  else if (k === 'x') { ctl.xray = !ctl.xray; for (const m of [housingMat, flangeBoxMat]) { m.transparent = ctl.xray; m.opacity = ctl.xray ? 0.16 : 1; m.depthWrite = !ctl.xray; m.needsUpdate = true; } }
+  else if (k === 'd') { ctl.hud = !ctl.hud; hudEl.style.display = ctl.hud ? 'block' : 'none'; }
+  else if (k === 'c') { ctl.faults.clear(); if (LINK) fetch(LINK + '/fault?name=clear').catch(() => {}); }
+  else if (k in FKEYS) { const n = FKEYS[k]; if (LINK) fetch(LINK + '/fault?name=' + n).catch(() => {}); else if (ctl.faults.has(n)) ctl.faults.delete(n); else ctl.faults.add(n); }
+});
+addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 's') heldS.s = false; });
+const hudEl = document.getElementById('hud');
+let acc = 0, ang = 0, shakeT = 0, lastFires = 0, puffAcc = 0, hudAt = 0;
+const solenoidRest = plunger.position.z;
+function stepModel() {
+  const m = model, DT = 0.02; let starter = heldS.s;
+  if (ctl.auto) { ctl.auto.t += DT; if (ctl.auto.t > 0.4) starter = true; if (m.rpm > 450) ctl.auto = null; else if (ctl.auto.t > 8.4) { ctl.auto = null; starter = false; ctl.msg = 'Start failed: no catch in 8 s (starter released)'; } }
+  const thr = m.thr, open = thr < ctl.thrTarget - 0.5, close = thr > ctl.thrTarget + 0.5;
+  m.step(DT, { starter, ign: ctl.ign, fuel: ctl.fuel, thr_open: open, thr_close: close, faults: ctl.faults });
+}
+function pollLink(now) {
+  if (!LINK || now - linkAt < 100) return; linkAt = now;
+  fetch(LINK + '/fault').then((r) => r.json()).then((j) => { live = j.model || null; linkOk = !!live; ctl.faults = new Set(j.faults || []); }).catch(() => { linkOk = false; });
+}
+const lerpv = (a, b, t) => a + (b - a) * t;
+function tick(dt, now) {
+  dt = Math.min(dt, 0.1);
+  pollLink(now);
+  let s = null;
+  if (model) { acc += dt; let n = 0; while (acc >= 0.02 && n++ < 8) { stepModel(); acc -= 0.02; } if (acc > 0.02) acc = 0; s = model.snapshot(); }
+  else if (live) s = live;
+  if (!s) { hudEl.textContent = LINK ? 'Waiting for the sim at ' + LINK + ' ...' : 'engine_model.js did not load (the model needs that file next to this page)'; return; }
+  const rpm = s.rpm; ang += rpm * Math.PI / 30 * dt;
+  for (const sp of spinners) sp.g.rotation[sp.axis] = ang * sp.k;
+  // starter: plunger pulls in, pinion slides into the ring gear and turns against it
+  plunger.position.z = solenoidRest + 0.016 * Math.min(1, s.sol);
+  pinion.position.z = 0.585 + 0.055 * Math.min(1, s.sol / 0.7);
+  const phi = Math.atan2(0.342 - 0.364, -0.34 + 0.12);
+  pinion.rotation.z = phi + Math.PI - Math.PI / N2 + (phi - ang) * N1 / N2;
+  // gauges (needles lag a little like real ones)
+  const gv = [[gAmm, Math.max(-60, Math.min(60, s.i_amm !== undefined ? s.i_amm : s.i_batt))], [gOil, s.oil_psi], [gWat, s.cool_f], [gVac, s.vac_inhg]];
+  for (const [g, v] of gv) { g.v = lerpv(g.v, Math.max(g.lo, Math.min(g.hi, v)), Math.min(1, dt * 8)); g.pivot.rotation.z = 2.36 - (g.v - g.lo) / (g.hi - g.lo) * 4.72; }
+  // shake: small, tied to speed and firing
+  shakeT += rpm * Math.PI / 30 * dt;
+  const running = s.fires !== lastFires || rpm > 400, amp = rpm < 5 ? 0 : (0.0003 + 0.0011 * Math.min(1, rpm / 1800)) * (rpm > 300 ? 1 : 0.5);
+  body.position.set(amp * Math.sin(shakeT * 3 + 1), amp * 0.7 * Math.sin(shakeT * 6), amp * 0.5 * Math.sin(shakeT * 3)); body.rotation.z = amp * 0.8 * Math.sin(shakeT * 3 + 2);
+  // exhaust puffs: about one per 7 firings
+  const df = s.fires - lastFires; lastFires = s.fires; if (df > 0 && df < 400) puffAcc += df / 7; while (puffAcc >= 1) { puff(); puffAcc -= 1; }
+  for (const p of puffs) { if (p.age >= p.life) { p.m.visible = false; continue; } p.age += dt; const t = p.age / p.life; p.m.position.addScaledVector(p.v, dt); p.v.y += 0.25 * dt; p.m.scale.setScalar(0.03 + 0.11 * t); p.m.material.opacity = 0.32 * (1 - t); }
+  if (now - hudAt > 120 && ctl.hud) { hudAt = now; hud(s); }
+}
+function hud(s) {
+  const st = s.contacts ? 'CRANKING' : (s.rpm > 400 ? 'RUNNING' : (s.rpm > 5 ? 'TURNING OVER' : 'STOPPED'));
+  const f = [...ctl.faults]; const rows = [];
+  rows.push(`<b>${st}</b>   ${LINK ? (linkOk ? 'linked to sim' : 'sim not reachable') : 'built-in model (keys)'}`);
+  rows.push(`rpm ${s.rpm.toFixed(0).padStart(5)}   oil ${s.oil_psi.toFixed(1)} psi   water ${s.cool_f.toFixed(0)} F   vacuum ${s.vac_inhg.toFixed(1)} inHg`);
+  rows.push(`battery ${s.v_batt.toFixed(1)} V  ${(s.i_amm !== undefined ? s.i_amm : s.i_batt).toFixed(0)} A (ammeter)${s.i_start > 5 ? '  starter ' + s.i_start.toFixed(0) + ' A' : ''}`);
+  rows.push(`throttle ${s.thr.toFixed(0)}%   ignition ${s.ign_ok ? 'firing' : (ctl.ign && !LINK ? 'on' : 'off')}   gas ${s.fuel_ok ? 'open' : 'closed'}`);
+  if (f.length) rows.push('faults: ' + f.join(', '));
+  if (ctl.msg) rows.push(ctl.msg);
+  rows.push('R start  T stop  hold S crank  I ign  G gas  [ ] throttle  X x-ray  D hide');
+  rows.push('faults: 1 low oil 2 overheat 3 no water 4 fouled hx 5 weak batt 6 dead starter 7 overspeed 8 no gas 9 misfire 0 no spark  C clear');
+  hudEl.innerHTML = rows.join('\n');
+}
+const views = { west: [[-4.2, 1.0, 0.0], [0.3, 0.95, 0]], east: [[4.2, 1.0, 0.0], [0.3, 0.95, 0]], north: [[0, 1.2, -4.2], [0.3, 0.95, 0]], south: [[0, 1.2, 4.2], [0.3, 0.95, 0]], top: [[0.01, 5.0, 0.01], [0.3, 0.7, 0]], iso: [[-3.0, 2.3, -3.2], [0.3, 0.9, 0.1]], manifold: [[-1.3, 1.5, -1.1], [-0.3, 0.98, -0.02]], flanges: [[-0.9, 0.55, 0.9], [-0.3, 0.92, 0.1]], coils: [[-0.3, 1.3, 2.4], [-0.3, 1.17, 0]], drive: [[-4.2, 1.0, 1.9], [-0.1, 0.5, 1.9]], meter: [[-2.6, 1.0, -3.4], [-0.12, -0.2, -2.8]], tee: [[-2.4, 0.8, -6.6], [-0.12, -0.2, -5.0]], tank: [[-2.5, 1.4, -1.0], [1.4, 0.2, -3.6]], gas: [[-2.6, 0.9, 0.6], [-0.4, 0.6, -0.5]], starter: [[-1.35, 0.6, 0.1], [-0.25, 0.36, 0.62]] };
 const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
 const shot = Q.get('shot');                                            // ?shot=west or east: orthographic, pixel for pixel with the photos
 let camera = persp, controls = null;
@@ -566,6 +684,7 @@ if (shot) {
   });
   changed();
   window.__go = go; window.__ready = true;
-  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+  let last = performance.now();
+  (function loop(now) { requestAnimationFrame(loop); now = now || performance.now(); try { tick((now - last) / 1000, now); } catch (e) { console.error(e); } last = now; controls.update(); renderer.render(scene, camera); })(performance.now());
 }
 </script></body></html>

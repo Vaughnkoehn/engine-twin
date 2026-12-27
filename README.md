@@ -36,7 +36,10 @@ In espLadder set the device address to `127.0.0.1:9092`, open `demo/rpm_hold.lad
 - Throttle actuator: ladder output pin 25 opens, pin 26 closes (about 8 percent of stroke per second). Idle is about 700 RPM at zero throttle, rated 1800.
 - Sim drives ladder inputs: pin 32 engine running, pin 33 high coolant temp (over 210 F), pin 34 low oil.
 - No fan. Coolant is cooled by a heat exchanger in the well water pipe, so heat rejection follows well water flow, not RPM.
-- Faults: `http://127.0.0.1:5021/fault?name=nowater|foulhx|lowoil|stall|clear`
+- Starting: ladder outputs pin 27 starter, 28 gas valve, 29 ignition power. Run the sim with `--cold` to start from a stopped, cold engine; without it the engine is already running (old behavior). Extra registers: 40015 battery amps x10 (two's complement), 40016 state bits (1 starter, 2 ignition firing, 4 gas open, 8 running), 40017 vacuum inHg x10, 40018 fault bits.
+- Physics: `sim/engine_model.py` is a crank-angle model (6 cylinder gas engine, 12 V starter with solenoid, battery sag, governor with droop, oil and coolant). `web/engine_model.js` is the identical JavaScript port; `python3 scripts/model_parity.py` checks they match.
+- Faults: `http://127.0.0.1:5021/fault?name=lowoil|overheat|nowater|foulhx|weakbattery|nostart|overspeed|nofuel|misfire|stall|clear`
+- Engine page (`web/engine.html`): keys R start, T stop, hold S crank, I ignition, G gas, [ ] throttle, X x-ray, D hide text, 1 to 0 faults, C clear. Add `?link=http://127.0.0.1:5021` to follow the real sim.
 
 ## 3D site model
 Built from the owner's photos and video. Engine faces north on a steel stand about 0.9 m high, Altronic CD200 and four gauges on the west face, tan heat exchanger tower with cap and pump housing at the north end, stainless air cleaner, 4 ft driveline south to a right angle gearbox on the well head, rusty flanged discharge pipe elbowing under the driveline and running north under the stand. Moving parts: driveline, gearbox cap, gauge needles, throttle actuator rod, water flow, exhaust. Placeholders: gauge labels, actuator, and all dimensions except those the owner gave. Replace dimensions with tape measures or a 3D scan when available.

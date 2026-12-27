@@ -168,7 +168,7 @@
 
     snapshot() {
       return { rpm: this.rpm, theta_deg: this.theta / DEG, plate: this.plate, map_kpa: this.map_p / 1000.0, oil_psi: this.oil, cool_f: this.cool,
-        v_batt: this.v_batt, i_start: this.i_start, sol: this.sol, i_batt: this.i_batt, vac_inhg: (this.c.p_atm - this.map_p) / 3386.39,
+        v_batt: this.v_batt, i_start: this.i_start, sol: this.sol, i_batt: this.i_batt, i_amm: this.i_start > 1.0 ? this.i_batt + this.i_start : this.i_batt, vac_inhg: (this.c.p_atm - this.map_p) / 3386.39,
         meshed: this.meshed, contacts: this.contacts, ign_ok: this.ign_ok, fuel_ok: this.fuel_ok, thr: this.thr,
         fires: this.fire_count.reduce((a, b) => a + b, 0), starter_abuse: this.starter_abuse, t_gas: this.t_gas, t_start: this.t_start };
     }

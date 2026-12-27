@@ -271,5 +271,5 @@ class EngineModel:
     def snapshot(self):
         return {"rpm": self.rpm, "theta_deg": self.theta / DEG, "plate": self.plate, "map_kpa": self.map_p / 1000.0,
                 "oil_psi": self.oil, "cool_f": self.cool, "v_batt": self.v_batt, "i_start": self.i_start,
-                "sol": self.sol, "i_batt": self.i_batt, "vac_inhg": (self.c["p_atm"] - self.map_p) / 3386.39, "meshed": self.meshed, "contacts": self.contacts, "ign_ok": self.ign_ok,
+                "sol": self.sol, "i_batt": self.i_batt, "i_amm": (self.i_batt + self.i_start) if self.i_start > 1.0 else self.i_batt, "vac_inhg": (self.c["p_atm"] - self.map_p) / 3386.39, "meshed": self.meshed, "contacts": self.contacts, "ign_ok": self.ign_ok,
                 "fuel_ok": self.fuel_ok, "thr": self.thr, "fires": sum(self.fire_count), "starter_abuse": self.starter_abuse, "t_gas": self.t_gas, "t_start": self.t_start}
