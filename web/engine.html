@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Engine Twin: NT 855 engine only</title>
 <meta name="claude:search" content="Orbitable 3D model of a Cummins NT 855 natural gas engine at real size, with intake and exhaust manifolds, gauge panel, ignition box, starter and muffler. Drag to orbit and switch between west, east, north, south, top and iso views. Clean modeled look, not photo textured.">
 <style>
@@ -487,6 +487,9 @@ if (shot) {
   renderer.render(scene, camera);
 } else {
   controls = new THREE.OrbitControls(persp, renderer.domElement); controls.enableDamping = true; controls.target.set(0, 0.7, 0);
+  renderer.domElement.style.touchAction = 'none';                              // the browser must not take the pinch for page zoom
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };   // one finger orbits, two fingers pan and pinch to zoom
+  controls.enablePan = true; controls.enableZoom = true; controls.screenSpacePanning = true; controls.zoomSpeed = 1.2;
   const go = (n) => { const [p, t] = views[n]; persp.position.set(...p); controls.target.set(...t); controls.update(); };
   go('iso');
   document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => go(b.dataset.v)));
