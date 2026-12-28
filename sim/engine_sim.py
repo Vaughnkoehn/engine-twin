@@ -20,7 +20,7 @@ STATE_STARTER, STATE_IGN, STATE_FUEL, STATE_RUN = 1, 2, 4, 8
 PIN_OPEN, PIN_CLOSE = 25, 26          # outputs from the ladder: throttle actuator open / close
 PIN_START, PIN_FUEL, PIN_IGN = 27, 28, 29   # outputs from the ladder: starter relay, gas valve, CD200 ignition power
 PIN_RUNNING, PIN_HITEMP, PIN_LOWOIL = 32, 33, 34   # inputs to the ladder
-PIN_GLEAD, PIN_PSTART, PIN_KILL, PIN_OVR = 35, 36, 37, 38   # inputs to the ladder: CD200 G lead grounded, start pushbutton, kill knob pulled, G lead override on
+PIN_GLEAD, PIN_PSTART, PIN_KILL, PIN_OVR = 18, 23, 22, 21   # inputs to the ladder: CD200 G lead grounded, start pushbutton, kill knob pulled, G lead override on
 
 # Wiring: each sim signal is a "terminal" that you connect to any ESP32 pin (GPIO number). The 3D page's ESP32 Pins tab edits this
 # through /wiring on the control port. "from" = the ladder drives it (ESP32 output), "to" = the sim drives it (ESP32 input).
@@ -28,6 +28,7 @@ PIN_GLEAD, PIN_PSTART, PIN_KILL, PIN_OVR = 35, 36, 37, 38   # inputs to the ladd
 TERMINALS = [  # key, label, direction, default GPIO
     ("open", "Throttle actuator open", "from", PIN_OPEN), ("close", "Throttle actuator close", "from", PIN_CLOSE),
     ("start", "Starter relay", "from", PIN_START), ("fuel", "Gas valve", "from", PIN_FUEL), ("ign", "CD200 ignition power (not used)", "from", PIN_IGN),
+    ("ain_oil", "Oil pressure 4-20 mA", "analog", 36), ("ain_water", "Water temperature 4-20 mA", "analog", 39), ("ain_vac", "Manifold vacuum 4-20 mA", "analog", 35),
     ("rs485_tx", "RS-485 TX to the CD200", "serial", 17), ("rs485_rx", "RS-485 RX from the CD200", "serial", 16), ("rs485_de", "RS-485 direction (DE and RE)", "serial", 4),
     ("running", "Engine running", "to", PIN_RUNNING), ("hitemp", "High coolant temp", "to", PIN_HITEMP), ("lowoil", "Low oil pressure", "to", PIN_LOWOIL),
     ("glead", "CD200 G lead grounded", "to", PIN_GLEAD), ("pstart", "Start pushbutton", "to", PIN_PSTART), ("kill", "Kill knob pulled", "to", PIN_KILL), ("ovr", "Murphy override on", "to", PIN_OVR),
@@ -55,10 +56,19 @@ def wiring_set(k, gpio):
     if k not in WIRING: return "unknown terminal " + str(k)
     if gpio is not None:
         if not (0 <= gpio <= 39): return "GPIO must be 0 to 39"
+        if k in ANALOG and gpio not in (32, 33, 34, 35, 36, 39): return "GPIO %d is not an ADC1 pin (use 32 to 36 or 39, ADC2 does not work with WiFi)" % gpio
         for k2, g2 in WIRING.items():
             if k2 != k and g2 == gpio: return "GPIO %d is already wired to %s" % (gpio, k2)
     with wlock: WIRING[k] = gpio; wiring_save()
     return None
+
+# 4-20 mA transmitters read across a 150 ohm resistor (0.6 to 3.0 V) on an ESP32 ADC1 pin at the 3.1 V range (4095 counts).
+# The ranges are ASSUMED (tell the owner the real transmitter ranges): key, low, high, unit.
+ANALOG = {"ain_oil": (0.0, 100.0, "psi"), "ain_water": (0.0, 250.0, "F"), "ain_vac": (0.0, 30.0, "inHg")}
+SHUNT_OHMS, ADC_FULL_V = 150.0, 3.1
+def ma_to_raw(ma): return int(max(0.0, min(4095.0, ma * 0.001 * SHUNT_OHMS / ADC_FULL_V * 4095.0)))
+def analog_ma(k, val):
+    lo, hi, _ = ANALOG[k]; return 4.0 + 16.0 * max(0.0, min(1.0, (val - lo) / (hi - lo)))
 
 STATE_GLEAD, STATE_KILL, STATE_OVR, STATE_PSTART = 16, 32, 64, 128   # more bits in the state register
 
@@ -135,6 +145,9 @@ def physics_loop(host_url, hz=20, auto=True, cold=False):
                    ("pstart", panel["start"]), ("kill", panel["kill"]), ("ovr", e.m.override)]
             body = "".join("%d %d\n" % (W[k], 1 if v else 0) for k, v in sig if W[k] is not None)
             body += "".join("%d 0\n" % lastW[k] for k, v in sig if lastW.get(k) is not None and lastW[k] != W[k])   # a signal that was rewired releases its old pin
+            vals = {"ain_oil": e.oil, "ain_water": e.cool, "ain_vac": regs[R_VAC] / 10.0}
+            body += "".join("a%d %d\n" % (W[k], ma_to_raw(analog_ma(k, v))) for k, v in vals.items() if W[k] is not None)
+            body += "".join("a%d 0\n" % lastW[k] for k in vals if lastW.get(k) is not None and lastW[k] != W[k])
             lastW.update(W)
             http(host_url + "/twin/pin", body)
             if link_ok is not True: print("host link up"); link_ok = True

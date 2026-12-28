@@ -77,6 +77,7 @@
   .pcard h3.fold{cursor:pointer}.trow.dim{opacity:.72}.pp .tl.dimtag{background:#eef1f4;border-color:#c3ccd3;color:#6a7782;font-weight:500}
   .rcard{background:#fff;border:1px solid #dde3e8;border-radius:12px;padding:12px 14px;margin-top:14px;font-size:12px;max-width:560px}.rcard h3{margin:0 0 6px;font:700 12px system-ui,sans-serif;color:#6a7782;text-transform:uppercase;letter-spacing:.9px}
   .rcard table{border-collapse:collapse;width:100%}.rcard td,.rcard th{text-align:left;padding:2px 6px 2px 0;vertical-align:top}.rcard th{color:#6a7782;font-weight:600}.rcard code{font:11px ui-monospace,monospace;background:#eef1f4;border-radius:4px;padding:0 4px}.rcard p{margin:6px 0 0;color:#6a7782}
+.trow .nm small.rd{color:#2b7fd9;font-weight:600;font-family:ui-monospace,monospace;font-size:10.5px}
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#55616c;margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 </style></head><body>
 <div id="stage"></div>
@@ -1019,16 +1020,18 @@ if (shot) {
 {
   // key, label, direction (from = ladder output, to = ladder input, serial = UART), default GPIO, group, note
   const TERMS = [
-    ['start', 'Starter relay', 'from', 27, 'wire', 'may come through the Altronic instead (not confirmed)'], ['pstart', 'Start pushbutton', 'to', 36, 'wire', 'panel switch'],
-    ['kill', 'Kill knob pulled', 'to', 37, 'wire', 'panel switch'], ['ovr', 'Murphy override on', 'to', 38, 'wire', 'panel switch'],
+    ['start', 'Starter relay', 'from', 27, 'wire', 'may come through the Altronic instead (not confirmed)'], ['pstart', 'Start pushbutton', 'to', 23, 'wire', 'panel switch'],
+    ['kill', 'Kill knob pulled', 'to', 22, 'wire', 'panel switch'], ['ovr', 'Murphy override on', 'to', 21, 'wire', 'panel switch'],
+    ['ain_oil', 'Oil pressure', 'analog', 36, 'analog', '4-20 mA, 0 to 100 psi (assumed range)'], ['ain_water', 'Water temperature', 'analog', 39, 'analog', '4-20 mA, 0 to 250 F (assumed range)'], ['ain_vac', 'Manifold vacuum', 'analog', 35, 'analog', '4-20 mA, 0 to 30 inHg (assumed range)'],
     ['rs485_tx', 'RS-485 TX (to the transceiver DI)', 'serial', 17, 'serial', 'UART2 TX'], ['rs485_rx', 'RS-485 RX (from the transceiver RO)', 'serial', 16, 'serial', 'UART2 RX'],
     ['rs485_de', 'RS-485 direction (DE and RE)', 'serial', 4, 'serial', 'drive high to send'],
-    ['running', 'Engine running', 'to', 32, 'mb', 'CD200 Running flag (10010)'], ['glead', 'G lead shutdown grounded', 'to', 35, 'mb', 'CD200 flag (10012), a Murphy trip or the kill knob shows here'],
+    ['running', 'Engine running', 'to', 32, 'mb', 'CD200 Running flag (10010)'], ['glead', 'G lead shutdown grounded', 'to', 18, 'mb', 'CD200 flag (10012), a Murphy trip or the kill knob shows here'],
     ['hitemp', 'High coolant temp', 'to', 33, 'mb', 'no CD200 register, it shows up as a G lead shutdown'], ['lowoil', 'Low oil pressure', 'to', 34, 'mb', 'no CD200 register, it shows up as a G lead shutdown'],
     ['open', 'Throttle actuator open', 'from', 25, 'test', 'no actuator installed (manual cable)'], ['close', 'Throttle actuator close', 'from', 26, 'test', 'no actuator installed (manual cable)'],
     ['fuel', 'Gas valve', 'from', 28, 'test', 'manual valve, no wire'], ['ign', 'CD200 ignition power', 'from', 29, 'test', 'always powered, not used']];
-  const GROUPS = [['wire', 'Wires to the ESP32', false], ['serial', 'RS-485 Modbus link to the CD200 (9600 8N1)', false], ['mb', 'Comes over Modbus on the real engine (virtual pins here, for testing)', true], ['test', 'Not on the real engine (kept so test ladders still run)', true]];
+  const GROUPS = [['wire', 'Wires to the ESP32', false], ['analog', '4-20 mA analog inputs (150 ohm shunt to an ADC1 pin)', false], ['serial', 'RS-485 Modbus link to the CD200 (9600 8N1)', false], ['mb', 'Comes over Modbus on the real engine (virtual pins here, for testing)', true], ['test', 'Not on the real engine (kept so test ladders still run)', true]];
   const collapsed = { mb: true, test: true };
+  const AN = { ain_oil: [0, 100, 'psi'], ain_water: [0, 250, 'F'], ain_vac: [0, 30, 'inHg'] };   // assumed transmitter ranges
   const SIDE = { L: [['EN'], ['VP', 36], ['VN', 39], ['D34', 34], ['D35', 35], ['D32', 32], ['D33', 33], ['D25', 25], ['D26', 26], ['D27', 27], ['D14', 14], ['D12', 12], ['D13', 13], ['GND'], ['VIN']],
                  R: [['D23', 23], ['D22', 22], ['TX0', 1], ['RX0', 3], ['D21', 21], ['D19', 19], ['D18', 18], ['D5', 5], ['TX2', 17], ['RX2', 16], ['D4', 4], ['D2', 2], ['D15', 15], ['GND'], ['3V3']] };
   const INONLY = new Set([34, 35, 36, 39]), RESERVED = { 1: 'UART0 TX (programming and serial)', 3: 'UART0 RX (programming and serial)' };
@@ -1044,6 +1047,7 @@ if (shot) {
     if (g == null) return null;
     if (!ONBOARD.has(g)) return RESERVED[g] ? 'GPIO ' + g + ' is ' + RESERVED[g] : 'GPIO ' + g + ' is not on this board';
     if ((dirOf(k) === 'from' || k === 'rs485_tx' || k === 'rs485_de') && INONLY.has(g)) return 'GPIO ' + g + ' is input only, so it cannot be driven as an output';
+    if (dirOf(k) === 'analog' && ![32, 33, 34, 35, 36, 39].includes(g)) return 'GPIO ' + g + ' is not an ADC1 pin (use 32 to 36 or 39, ADC2 does not work with WiFi)';
     const u = used(g, k); if (u) return 'GPIO ' + g + ' is already wired to ' + termOf(u)[1];
     return null;
   }
@@ -1065,12 +1069,12 @@ if (shot) {
       tl.appendChild(hd); if (fold && collapsed[grp]) continue;
       for (const [k, label, dir, , , note] of TERMS.filter((t) => t[4] === grp)) {
         const g = wiring[k], row = mk('div', 'trow' + (k === sel ? ' sel' : '') + (g != null && okFor(k, g) ? ' bad' : '') + (fold ? ' dim' : ''));
-        row.dataset.k = k; row.appendChild(mk('div', 'led')); row.lastChild.dataset.led = k; if (dir === 'serial') row.lastChild.style.visibility = 'hidden';
-        row.appendChild(mk('div', 'nm', label + '<small>' + note + '</small>'));
+        row.dataset.k = k; row.appendChild(mk('div', 'led')); row.lastChild.dataset.led = k; if (dir === 'serial' || dir === 'analog') row.lastChild.style.visibility = 'hidden';
+        row.appendChild(mk('div', 'nm', label + '<small>' + note + '</small>' + (dir === 'analog' ? '<small class="rd" data-rd="' + k + '"></small>' : '')));
         const s = mk('select'); s.appendChild(new Option('not wired', ''));
         if (g != null && !ONBOARD.has(g)) s.appendChild(new Option('GPIO ' + g + ' (no pin)', g));
         for (const side of ['L', 'R']) for (const [nm, p] of SIDE[side]) {
-          if (p == null || RESERVED[p] || ((dir === 'from' || k === 'rs485_tx' || k === 'rs485_de') && INONLY.has(p))) continue;
+          if (p == null || RESERVED[p] || ((dir === 'from' || k === 'rs485_tx' || k === 'rs485_de') && INONLY.has(p)) || (dir === 'analog' && ![32, 33, 34, 35, 36, 39].includes(p))) continue;
           const u = used(p, k), o = new Option('GPIO ' + p + (u ? ' (in use)' : ''), p); o.disabled = !!u; s.appendChild(o);
         }
         s.value = g == null ? '' : String(g);
@@ -1104,6 +1108,13 @@ if (shot) {
   function paintLive() {
     for (const [k, , dir] of TERMS) {
       const g = wiring[k], v = g != null && (dir === 'from' ? live.out : live.in)[g] === 1, led = document.querySelector('[data-led="' + k + '"]'); if (led) led.classList.toggle('on', v);
+      if (dir === 'analog') {
+        const rd = document.querySelector('[data-rd="' + k + '"]'); if (!rd) continue;
+        const A = AN[k], raw = g != null && live.ain ? (live.ain[g] || 0) : null;
+        if (raw == null || !hostOk) { rd.textContent = g == null ? 'not wired' : 'no host'; continue; }
+        const ma = raw / 4095 * 3.1 / 150 * 1000, f = Math.max(0, Math.min(1, (ma - 4) / 16));
+        rd.textContent = ma.toFixed(1) + ' mA   ' + raw + ' counts   ' + (A[0] + f * (A[1] - A[0])).toFixed(1) + ' ' + A[2];
+      }
     }
     document.querySelectorAll('.pp').forEach((e) => { const g = +e.dataset.g; e.classList.toggle('hot', !!g && (live.in[g] === 1 || live.out[g] === 1)); });
     $p('pstat').textContent = hostOk ? 'Live pin states from the twin host at ' + HOSTURL : 'Twin host not reachable at ' + HOSTURL + ' (start build/engine-twin to see live pin states)';
@@ -1144,7 +1155,7 @@ if (shot) {
   document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show(b.dataset.t)));
   $p('pReset').onclick = async () => { if (LINK) { try { wiring = (await (await fetch(LINK + '/wiring?reset=1')).json()).wiring; } catch (e) {} } else { for (const [k, , , d] of TERMS) wiring[k] = d; save(); } say('Back to the default wiring'); render(); };
   $p('pCopy').onclick = () => {
-    const t = TERMS.map(([k, l, d, , g]) => l + ' (' + (d === 'from' ? 'ladder output' : d === 'serial' ? 'serial' : 'ladder input') + (g === 'mb' || g === 'test' ? ', test only' : '') + '): ' + (wiring[k] == null ? 'not wired' : 'GPIO ' + wiring[k])).join('\n');
+    const t = TERMS.map(([k, l, d, , g]) => l + ' (' + (d === 'from' ? 'ladder output' : d === 'serial' ? 'serial' : d === 'analog' ? '4-20 mA analog input' : 'ladder input') + (g === 'mb' || g === 'test' ? ', test only' : '') + '): ' + (wiring[k] == null ? 'not wired' : 'GPIO ' + wiring[k])).join('\n');
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => say('Wiring list copied'), () => say(t));
   };
   setInterval(poll, 300); addEventListener('resize', () => { if (open) drawWires(); });

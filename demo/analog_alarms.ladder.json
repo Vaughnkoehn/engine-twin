@@ -1,0 +1,327 @@
+{
+  "format": "esp32-ladder",
+  "version": 3,
+  "name": "Engine Twin analog alarms",
+  "board": "esp32_devkit_v1",
+  "scanMs": 20,
+  "deviceHost": "espladder.local",
+  "tags": [
+    {
+      "name": "EngRunning",
+      "type": "BOOL",
+      "kind": "input",
+      "desc": "Engine running (virtual pin 32, comes over Modbus on the real engine)",
+      "pin": 32,
+      "pull": "none",
+      "invert": false,
+      "slot": 0,
+      "slotType": "BOOL",
+      "slotId": 1
+    },
+    {
+      "name": "ThrClose",
+      "type": "BOOL",
+      "kind": "output",
+      "desc": "Closes the throttle",
+      "pin": 26,
+      "pull": "none",
+      "invert": false,
+      "slot": 1,
+      "slotType": "BOOL",
+      "slotId": 2
+    },
+    {
+      "name": "OilPsi",
+      "type": "REAL",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "slot": 2,
+      "slotType": "REAL",
+      "slotId": 3
+    },
+    {
+      "name": "WaterF",
+      "type": "REAL",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "slot": 3,
+      "slotType": "REAL",
+      "slotId": 4
+    },
+    {
+      "name": "Zero",
+      "type": "BOOL",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "slot": 4,
+      "slotType": "BOOL",
+      "slotId": 5
+    },
+    {
+      "name": "Trip",
+      "type": "INT",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "slot": 5,
+      "slotType": "INT",
+      "slotId": 6
+    },
+    {
+      "name": "OilMin",
+      "type": "REAL",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "init": 10,
+      "slot": 6,
+      "slotType": "REAL",
+      "slotId": 7
+    },
+    {
+      "name": "WaterMax",
+      "type": "REAL",
+      "kind": "memory",
+      "desc": "",
+      "pin": null,
+      "pull": "none",
+      "invert": false,
+      "init": 210,
+      "slot": 7,
+      "slotType": "REAL",
+      "slotId": 8
+    }
+  ],
+  "programs": [
+    {
+      "name": "Main",
+      "mode": "scan",
+      "intervalMs": 100,
+      "rungs": [
+        {
+          "comment": "Oil 4-20 mA to psi (150 ohm shunt: 4 mA = 793 counts, 20 mA = 3963 counts, 0 to 100 psi)",
+          "elements": [
+            {
+              "t": "XIO",
+              "tag": "Zero"
+            },
+            {
+              "t": "LIB",
+              "lib": "OILA",
+              "fn": "scale",
+              "args": [
+                "793",
+                "3963",
+                "0",
+                "100"
+              ],
+              "ret": "OilPsi"
+            }
+          ]
+        },
+        {
+          "comment": "Water 4-20 mA to deg F (0 to 250 F)",
+          "elements": [
+            {
+              "t": "XIO",
+              "tag": "Zero"
+            },
+            {
+              "t": "LIB",
+              "lib": "WATA",
+              "fn": "scale",
+              "args": [
+                "793",
+                "3963",
+                "0",
+                "250"
+              ],
+              "ret": "WaterF"
+            }
+          ]
+        },
+        {
+          "comment": "Clear the trip request",
+          "elements": [
+            {
+              "t": "XIO",
+              "tag": "Zero"
+            },
+            {
+              "t": "CLR",
+              "dest": "Trip"
+            }
+          ]
+        },
+        {
+          "comment": "Low oil while running",
+          "elements": [
+            {
+              "t": "XIC",
+              "tag": "EngRunning"
+            },
+            {
+              "t": "LES",
+              "a": "OilPsi",
+              "b": "OilMin"
+            },
+            {
+              "t": "MOV",
+              "a": "1",
+              "dest": "Trip"
+            }
+          ]
+        },
+        {
+          "comment": "High water temperature",
+          "elements": [
+            {
+              "t": "GRT",
+              "a": "WaterF",
+              "b": "WaterMax"
+            },
+            {
+              "t": "MOV",
+              "a": "1",
+              "dest": "Trip"
+            }
+          ]
+        },
+        {
+          "comment": "Close the throttle",
+          "elements": [
+            {
+              "t": "GRT",
+              "a": "Trip",
+              "b": "0"
+            },
+            {
+              "t": "OTE",
+              "tag": "ThrClose"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "active": 0,
+  "libs": [
+    {
+      "name": "OILA",
+      "id": "ain",
+      "settings": {
+        "pin": 36,
+        "samples": 8,
+        "atten": 3
+      }
+    },
+    {
+      "name": "WATA",
+      "id": "ain",
+      "settings": {
+        "pin": 39,
+        "samples": 8,
+        "atten": 3
+      }
+    }
+  ],
+  "manifests": {
+    "ain": {
+      "id": "ain",
+      "name": "Analog input (ADC, scaling)",
+      "builtin": true,
+      "include": [
+        "ioext.h"
+      ],
+      "deps": [],
+      "type": "AnalogIn",
+      "settings": [
+        {
+          "name": "pin",
+          "type": "int",
+          "label": "GPIO pin",
+          "default": 0
+        },
+        {
+          "name": "samples",
+          "type": "int",
+          "label": "Samples averaged (1 to 64)",
+          "default": 8
+        },
+        {
+          "name": "atten",
+          "type": "int",
+          "label": "Range (0 1.1V, 1 1.5V, 2 2.2V, 3 3.1V)",
+          "default": 3
+        }
+      ],
+      "new": "new AnalogIn(pin, samples, atten)",
+      "init": "{obj}.begin();",
+      "functions": [
+        {
+          "id": "raw",
+          "name": "AIN_RAW",
+          "label": "Result is the raw reading, 0 to 4095",
+          "args": [],
+          "ret": "int",
+          "expr": "{obj}.raw()"
+        },
+        {
+          "id": "mv",
+          "name": "AIN_MV",
+          "label": "Result is the calibrated reading in millivolts",
+          "args": [],
+          "ret": "int",
+          "expr": "{obj}.mv()"
+        },
+        {
+          "id": "scale",
+          "name": "AIN_SCALE",
+          "label": "Result is the reading scaled from raw low/high to engineering low/high (clamped)",
+          "args": [
+            {
+              "name": "rawLo",
+              "type": "float",
+              "default": "0"
+            },
+            {
+              "name": "rawHi",
+              "type": "float",
+              "default": "4095"
+            },
+            {
+              "name": "engLo",
+              "type": "float",
+              "default": "0"
+            },
+            {
+              "name": "engHi",
+              "type": "float",
+              "default": "100"
+            }
+          ],
+          "ret": "float",
+          "expr": "iox_scale((float){obj}.raw(), rawLo, rawHi, engLo, engHi)"
+        }
+      ]
+    }
+  },
+  "forces": [],
+  "forcesOn": true,
+  "retainPeriod": 30,
+  "slotTop": 8,
+  "slotSeq": 8
+}

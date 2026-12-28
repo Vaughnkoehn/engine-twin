@@ -87,6 +87,9 @@ The engine page (`web/engine.html`) has two tabs at the top: **3D Engine** and *
 - Linked mode (`engine.html?link=http://127.0.0.1:5021`): the sim keeps the map (`GET /wiring`, `/wiring?set=key:gpio`, `/wiring?reset=1`, saved in `sim/wiring.json`) and really moves the signal to that GPIO number on the host, so the ladder tags must use the same pin. Lights show live pin states from the twin host (`http://127.0.0.1:9092/twin/pins`, change with `?host=`).
 - Demo mode (no link): the map is only saved in the browser.
 
+### 4-20 mA analog inputs
+Oil pressure, water temperature and manifold vacuum are 4-20 mA transmitters read through a 150 ohm shunt (0.6 to 3.0 V) on ESP32 ADC1 pins (32 to 36, 39). In the twin the sim writes the ADC counts (0 to 4095 at the 3.1 V range) to the host, and the host answers espLadder's built-in `ain` library (AIN_RAW, AIN_MV, AIN_SCALE). Defaults: oil GPIO 36, water 39, vacuum 35. Assumed transmitter ranges (change `ANALOG` in `sim/engine_sim.py` and `AN` in `web/engine.html` if yours differ): oil 0 to 100 psi, water 0 to 250 F, vacuum 0 to 30 inHg. Example ladder: `node scripts/make_demo_analog.mjs /path/to/espLadder` writes `demo/analog_alarms.ladder.json` (closes the throttle on low oil or high water temp).
+
 ## Engine model
 - Registers (CD200 style, 40009 is offset 8): RPM 40009, oil pressure x10 40010, coolant F x10 40011, supply volts x10 40012, running 40013, throttle position x10 40014.
 - Throttle actuator: ladder output pin 25 opens, pin 26 closes (about 8 percent of stroke per second). Idle is about 700 RPM at zero throttle, rated 1800.

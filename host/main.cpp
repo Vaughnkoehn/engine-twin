@@ -32,6 +32,8 @@ static bool g_forcesOn = true;
 static std::string g_project;           // stored project copy (opaque bytes)
 static uint8_t g_vin[256], g_vout[256];  // virtual pins
 static ModbusLink* g_mb = nullptr;
+static int32_t g_ain[40];                 // simulated ADC counts per GPIO (0..4095), set by the sim through /twin/pin ("a <gpio> <raw>")
+static int g_libKind[LVM_MAX_LIB], g_libPin[LVM_MAX_LIB];   // 0 modbus, 1 ain (espLadder analog input library)
 
 static uint32_t micros32() {
   using namespace std::chrono;
@@ -40,10 +42,29 @@ static uint32_t micros32() {
 
 // ---- library hooks (the generated lib_glue.cpp on the board; here a built-in "modbus" library) ----
 // fn 0: read(addr) -> register value   fn 1: write(addr, value)   fn 2: link ok (1/0)
-int lvm_lib_attach(int, const LvmLib* l) { return strcmp(l->name, "modbus") == 0 ? 0 : LVM_E_LIBMISSING; }
+int lvm_lib_attach(int i, const LvmLib* l) {
+  if (i < 0 || i >= LVM_MAX_LIB) return LVM_E_LIBMISSING;
+  if (strcmp(l->name, "modbus") == 0) { g_libKind[i] = 0; return 0; }
+  if (strcmp(l->name, "ain") == 0) { g_libKind[i] = 1; g_libPin[i] = l->args[0]; return 0; }   // args: pin, samples, atten
+  return LVM_E_LIBMISSING;
+}
 void lvm_lib_detach(void) {}
 void lvm_lib_post(void) {}
-void lvm_lib_call(int, int fn, const LvmArg* a, int n, int32_t* ret) {
+void lvm_lib_call(int inst, int fn, const LvmArg* a, int n, int32_t* ret) {
+  if (inst >= 0 && inst < LVM_MAX_LIB && g_libKind[inst] == 1) {
+    // AIN_RAW (0), AIN_MV (1), AIN_SCALE (2, float result, float args as raw bits)
+    // called from the scan thread, which already holds g_lock
+    int pin = g_libPin[inst]; int32_t raw = (pin >= 0 && pin < 40) ? g_ain[pin] : 0;
+    if (fn == 0) *ret = raw;
+    else if (fn == 1) *ret = (int32_t)(raw * 3100.0f / 4095.0f);          // about 3.1 V full scale at the default range
+    else if (fn == 2 && n >= 4) {
+      auto F = [&](int k) { float f; memcpy(&f, &a[k].i, 4); return f; };
+      float lo = F(0), hi = F(1), elo = F(2), ehi = F(3), v;
+      if (hi == lo) v = elo; else { float x = ((float)raw - lo) / (hi - lo); if (x < 0) x = 0; if (x > 1) x = 1; v = elo + x * (ehi - elo); }
+      memcpy(ret, &v, 4);
+    }
+    return;
+  }
   if (!g_mb) { if (fn == 2) *ret = 0; return; }
   if (fn == 0 && n >= 1) *ret = g_mb->read((uint16_t)a[0].i);
   else if (fn == 1 && n >= 2) g_mb->write((uint16_t)a[0].i, (uint16_t)a[1].i);
@@ -279,6 +300,8 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 256; i++) if (g_vin[i]) { o << (f ? "" : ",") << "\"" << i << "\":1"; f = false; }
     o << "},\"out\":{"; f = true;
     for (int i = 0; i < 256; i++) if (g_vout[i]) { o << (f ? "" : ",") << "\"" << i << "\":1"; f = false; }
+    o << "},\"ain\":{"; f = true;
+    for (int i = 0; i < 40; i++) if (g_ain[i]) { o << (f ? "" : ",") << "\"" << i << "\":" << g_ain[i]; f = false; }
     o << "},\"modbus\":" << (mb.ok() ? "true" : "false") << "}";
     json(r, 200, o.str());
   });
@@ -286,7 +309,11 @@ int main(int argc, char** argv) {
   post("/twin/pin", [&](const httplib::Request&, const std::string& body, httplib::Response& r) {
     std::lock_guard<std::mutex> g(g_lock);
     std::istringstream ss(body); std::string ln;
-    while (std::getline(ss, ln)) { int p, v; if (sscanf(ln.c_str(), "%d %d", &p, &v) == 2 && p >= 0 && p < 256) g_vin[p] = v ? 1 : 0; }
+    while (std::getline(ss, ln)) {
+      int p, v;
+      if (ln.size() > 2 && ln[0] == 'a' && sscanf(ln.c_str() + 1, "%d %d", &p, &v) == 2) { if (p >= 0 && p < 40) g_ain[p] = v < 0 ? 0 : v > 4095 ? 4095 : v; }
+      else if (sscanf(ln.c_str(), "%d %d", &p, &v) == 2 && p >= 0 && p < 256) g_vin[p] = v ? 1 : 0;
+    }
     ok(r);
   });
 
