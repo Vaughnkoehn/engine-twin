@@ -299,7 +299,7 @@ add(engine, box(0.05, 0.06, 0.12), mat.rust, 1.12, 1.65, -0.03);
 { const gp = grp('Gas pipe'), px = -1.216, pz = -0.231, yTop = 1.30, yG = -0.55, rP = 0.0168, steelP = M(0x2f3236, 0.55, 0.6), regM = M(0x7b8187, 0.55, 0.45), hoseM = M(0xb8281f, 0.6, 0.1);
   const yR1 = yTop - 0.275, yR2 = yR1 - 0.31;                                  // regulator occupies the gap (y 1.025 down to 0.715)
   add(gp, cyl(rP, yR2 - yG, 14), steelP, px, (yR2 + yG) / 2, pz);              // lower pipe from the ground up to the regulator
-  add(gp, cyl(rP, yTop - yR1, 14), steelP, px, (yTop + yR1) / 2, pz);          // upper pipe from the regulator to the elbow
+  { const v0 = 1.10, v1 = 1.24; add(gp, cyl(rP, v0 - yR1, 14), steelP, px, (v0 + yR1) / 2, pz); add(gp, cyl(rP, yTop - v1, 14), steelP, px, (yTop + v1) / 2, pz); }   // upper pipe from the regulator to the elbow, cut for the gas valve (y 1.10 to 1.24)
   add(gp, new THREE.SphereGeometry(rP * 1.5, 14, 10), steelP, px, yTop, pz);   // elbow at the top, turning south
   cx(gp, rP, 0.07, steelP, px + 0.035, yTop, pz);                              // short nipple toward the hose (east, toward the engine)
   cx(gp, rP * 1.5, 0.025, M(0x8a8d90, 0.4, 0.8), px + 0.075, yTop, pz);       // hose coupling
@@ -315,6 +315,17 @@ add(engine, box(0.05, 0.06, 0.12), mat.rust, 1.12, 1.65, -0.03);
   const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push([hx0 + (hx1 - hx0) * t, hy0 + (hy1 - hy0) * t - 0.045 * Math.sin(Math.PI * t) * 1.0, hz0 + (hz1 - hz0) * t]); }
   hose(gp, pts, 0.014, hoseM);
   cx(gp, 0.019, 0.02, M(0x8a8d90, 0.4, 0.8), hx1 - 0.01, hy1, hz1);                                // hose end fitting on the mixer
+  // quarter-turn ball valve in the upper pipe (owner): handle along the pipe = open, across the pipe (south) = closed. Click toggles the gas like the G key.
+  { const vg = grp('Gas valve'), vy = 1.17, brass = M(0xb89a4a, 0.35, 0.8), red = M(0xc4281c, 0.6, 0.1);
+    add(vg, cyl(0.03, 0.07, 18), brass, px, vy, pz);                                    // valve body
+    add(vg, new THREE.SphereGeometry(0.036, 18, 12), brass, px, vy, pz);                // ball housing
+    for (const dy of [-0.05, 0.05]) add(vg, cyl(0.026, 0.026, 6), brass, px, vy + dy, pz);   // hex end nuts
+    cx(vg, 0.008, 0.05, mat.steel, px - 0.04, vy, pz);                                  // stem out the west side
+    const pv = new THREE.Group(); pv.position.set(px - 0.065, vy, pz); vg.add(pv); parts['Gas valve'].userData.pv = pv;
+    add(pv, cyl(0.014, 0.01, 14), mat.steel, 0.012 * 0, 0, 0).rotation.z = Math.PI / 2;    // handle hub
+    add(pv, cyl(0.006, 0.11, 10), mat.steel, 0, 0.055, 0);                              // handle bar
+    add(pv, cyl(0.011, 0.04, 12), red, 0, 0.115, 0);                                    // red grip
+  }
 }
 
 // east water plumbing: pipe along the top of the head, pipe across the block, big front housing, red spin-on filter
@@ -688,6 +699,16 @@ setTimeout(() => {                                                       // clic
   }, true);
   addEventListener('pointerup', () => { if (heldBtn) { heldBtn = false; setPanel('start', false); } });
 }, 0);
+// Gas valve (owner): click the valve or its handle to turn the gas on or off (same as the G key). Not active while Edit mode is open.
+setTimeout(() => {
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), edEl = document.getElementById('ed');
+  addEventListener('pointerdown', (e) => {
+    if (e.target !== renderer.domElement || (edEl && getComputedStyle(edEl).display !== 'none')) return;
+    ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+    if (!ray.intersectObjects([parts['Gas valve']], true).length) return;
+    e.stopPropagation(); e.preventDefault(); ctl.fuel = !ctl.fuel;
+  }, true);
+}, 0);
 // Throttle by mouse (owner): grab the throttle handle, lever or cable on the engine. A click bumps the throttle 1 % (shift-click down 1 %). A drag moves it with gain,
 // half the screen width (or height) of travel is the full 0 to 100 %: right or up opens it, left or down closes it. Same target the [ ] keys move, so it works in demo mode.
 setTimeout(() => {
@@ -701,7 +722,7 @@ setTimeout(() => {
     document.body.style.cursor = 'grabbing';
   }, true);
   addEventListener('pointermove', (e) => {
-    if (!g) { if (e.target === renderer.domElement && !(edEl && getComputedStyle(edEl).display !== 'none')) { ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); document.body.style.cursor = ray.intersectObjects(thrParts, true).length ? 'grab' : ''; } return; }
+    if (!g) { if (e.target === renderer.domElement && !(edEl && getComputedStyle(edEl).display !== 'none')) { ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); document.body.style.cursor = ray.intersectObjects(thrParts.concat([parts['Gas valve']]), true).length ? 'grab' : ''; } return; }
     const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.moved && Math.hypot(dx, dy) < 4) return; g.moved = true;
     ctl.thrTarget = Math.max(0, Math.min(100, g.t0 + 200 * (dx / innerWidth - dy / innerHeight)));
   }, true);
@@ -762,6 +783,7 @@ function tick(dt, now) {
   for (const sp of spinners) sp.g.rotation[sp.axis] = ang * sp.k;
   // starter: plunger pulls in, pinion slides into the ring gear and turns against it
   setThrottle(s.thr);
+  { const pv = parts['Gas valve'].userData.pv, tgt = ctl.fuel ? 0 : Math.PI / 2; pv.rotation.x += (tgt - pv.rotation.x) * Math.min(1, dt * 14); }   // quarter turn, open = along the pipe
   plunger.position.z = solenoidRest + 0.016 * Math.min(1, s.sol);
   pinion.position.z = 0.585 + 0.055 * Math.min(1, s.sol / 0.7);
   const phi = Math.atan2(0.342 - 0.364, -0.34 + 0.12);
