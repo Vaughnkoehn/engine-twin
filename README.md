@@ -10,6 +10,57 @@ espLadder editor  --HTTP-->  engine-twin host  --Modbus TCP-->  engine sim (Pyth
                            virtual pins)  <------ pins ---------   well water cooling, faults)
 ```
 
+## Getting started (read this first)
+
+Pick the path you need. You can do Path 1 in five minutes and come back to Path 2 later.
+
+### Path 1: just look at the 3D engine (no building)
+You need **Git** and **Python 3** and an internet connection (three.js loads from a CDN).
+
+1. Install Git (https://git-scm.com/downloads) and Python 3 (https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH** in the Python installer.
+2. Open a terminal (Mac: Terminal, Windows: PowerShell) and run:
+```
+git clone https://github.com/Vaughnkoehn/engine-twin.git
+cd engine-twin
+./dev.sh          # Windows: dev.bat
+```
+3. The browser opens `http://localhost:8000/engine.html`. Press **R** to start the engine, **T** to stop. Click the page first so it gets the keyboard, and sound starts on the first key press.
+
+If the script does not open a browser, start it by hand: `cd web`, `python3 -m http.server 8000` (Windows: `python -m http.server 8000`), then open the address above. On Mac/Linux, if `./dev.sh` says permission denied, run `chmod +x dev.sh` once.
+
+### Path 2: the full twin (espLadder editor, host program and engine sim)
+Extra tools needed once: a **C++17 compiler** and **CMake**.
+
+| System | Install |
+|---|---|
+| Mac | `xcode-select --install`, then `brew install cmake python` (Homebrew from https://brew.sh) |
+| Windows | Visual Studio Build Tools with the **Desktop development with C++** workload (includes CMake), or `winget install Kitware.CMake` plus the Build Tools. Use the **x64 Native Tools Command Prompt** or PowerShell after installing |
+| Linux (Debian/Ubuntu) | `sudo apt install build-essential cmake python3 git` |
+
+1. Clone the repo (see Path 1, step 2) and `cd engine-twin`.
+2. Build the host once:
+```
+cmake -S . -B build
+cmake --build build
+```
+   Windows: use `cmake --build build --config Debug`. The program is then `build\Debug\engine-twin.exe`.
+3. Open **two terminals** in the `engine-twin` folder.
+   - Terminal 1 (engine sim): `python3 sim/engine_sim.py` (Windows: `python sim\engine_sim.py`). Add `--cold` to start with a stopped, cold engine.
+   - Terminal 2 (host): `./build/engine-twin` (Windows: `build\Debug\engine-twin.exe`).
+4. Check that both are alive: open `http://127.0.0.1:5021/fault` in a browser. You should see JSON with `rpm`. The host answers on `http://127.0.0.1:9092`.
+5. In the espLadder editor, set the device address to `127.0.0.1:9092`, add `lib/modbus.manifest.json` in the Libraries tab, open `demo/rpm_hold.ladder.json`, then download and run.
+6. Optional 3D view of the running sim: with the sim running, serve `web/` as in Path 1 and open `http://localhost:8000/engine.html?link=http://127.0.0.1:5021`.
+
+Ports used: 9092 (host, espLadder), 5020 (Modbus TCP), 5021 (sim HTTP and faults), 8000 (3D page). If one is busy, close the other program that uses it.
+
+### Troubleshooting
+- `python3: command not found` on Windows: use `python` instead, or reinstall Python with Add to PATH ticked.
+- `cmake: command not found`: reopen the terminal after installing, or run from the Visual Studio Native Tools prompt on Windows.
+- The 3D page is blank: you need internet for the three.js CDN, and the page must be opened through `http://localhost:8000`, not by double clicking the file.
+- No sound: click the page and press any key first (browsers block audio until then). **M** mutes.
+- The Windows and macOS builds have not been tested yet. If a build fails, copy the first error line into an issue or send it over.
+- `demo/rpm_hold.ladder.json` is already built. `scripts/make_demo.mjs` (needs Node and an espLadder checkout) is only for regenerating it.
+
 ## Parts
 - `host/` C++ program. Runs the same `ladder_vm` scan engine the ESP32 firmware uses and speaks the board's HTTP API, so espLadder sees it as a device (default `http://127.0.0.1:9092`).
 - `sim/engine_sim.py` Python 3, standard library only. Modbus TCP server on port 5020 plus the engine physics.
@@ -39,7 +90,7 @@ In espLadder set the device address to `127.0.0.1:9092`, open `demo/rpm_hold.lad
 - Starting: ladder outputs pin 27 starter, 28 gas valve, 29 ignition power. Run the sim with `--cold` to start from a stopped, cold engine; without it the engine is already running (old behavior). Extra registers: 40015 battery amps x10 (two's complement), 40016 state bits (1 starter, 2 ignition firing, 4 gas open, 8 running), 40017 vacuum inHg x10, 40018 fault bits.
 - Physics: `sim/engine_model.py` is a crank-angle model (6 cylinder gas engine, 12 V starter with solenoid, battery sag, governor with droop, oil and coolant). `web/engine_model.js` is the identical JavaScript port; `python3 scripts/model_parity.py` checks they match.
 - Faults: `http://127.0.0.1:5021/fault?name=lowoil|overheat|nowater|foulhx|weakbattery|nostart|overspeed|nofuel|misfire|stall|clear`
-- Engine page (`web/engine.html`): keys R start, T stop, hold S crank, I ignition, G gas, [ ] throttle (1 %, shift 10 %), X x-ray (flywheel and water), D hide text, 1 to 0 faults, C clear. Add `?link=http://127.0.0.1:5021` to follow the real sim.
+- Engine page (`web/engine.html`): keys R auto start, T stop, hold S pushbutton, K kill, O override, G gas (or click the gas valve), [ ] throttle (1 %, shift 10 %, or click and drag the throttle handle), X x-ray (flywheel and water), D info panel, M mute, 1 to 0 faults, C clear. Ignition is always powered, the ECM enables spark after it syncs on the flywheel. Add `?link=http://127.0.0.1:5021` to follow the real sim.
 
 ## 3D site model
 Built from the owner's photos and video. Engine faces north on a steel stand about 0.9 m high, Altronic CD200 and four gauges on the west face, tan heat exchanger tower with cap and pump housing at the north end, stainless air cleaner, 4 ft driveline south to a right angle gearbox on the well head, rusty flanged discharge pipe elbowing under the driveline and running north under the stand. Moving parts: driveline, gearbox cap, gauge needles, throttle actuator rod, water flow, exhaust. Placeholders: gauge labels, actuator, and all dimensions except those the owner gave. Replace dimensions with tape measures or a 3D scan when available.
