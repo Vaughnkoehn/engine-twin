@@ -7,7 +7,7 @@
   drives input pins (engine running, alarms).
 - Fault control: http://127.0.0.1:5021/fault?name=nowater|foulhx|lowoil|stall|clear
 """
-import argparse, asyncio, json, struct, threading, time, urllib.request
+import argparse, asyncio, json, os, struct, threading, time, urllib.request
 from engine_model import EngineModel, FAULTS
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -21,6 +21,44 @@ PIN_OPEN, PIN_CLOSE = 25, 26          # outputs from the ladder: throttle actuat
 PIN_START, PIN_FUEL, PIN_IGN = 27, 28, 29   # outputs from the ladder: starter relay, gas valve, CD200 ignition power
 PIN_RUNNING, PIN_HITEMP, PIN_LOWOIL = 32, 33, 34   # inputs to the ladder
 PIN_GLEAD, PIN_PSTART, PIN_KILL, PIN_OVR = 35, 36, 37, 38   # inputs to the ladder: CD200 G lead grounded, start pushbutton, kill knob pulled, G lead override on
+
+# Wiring: each sim signal is a "terminal" that you connect to any ESP32 pin (GPIO number). The 3D page's ESP32 Pins tab edits this
+# through /wiring on the control port. "from" = the ladder drives it (ESP32 output), "to" = the sim drives it (ESP32 input).
+# The default is the old fixed numbers above. Saved in sim/wiring.json.
+TERMINALS = [  # key, label, direction, default GPIO
+    ("open", "Throttle actuator open", "from", PIN_OPEN), ("close", "Throttle actuator close", "from", PIN_CLOSE),
+    ("start", "Starter relay", "from", PIN_START), ("fuel", "Gas valve", "from", PIN_FUEL), ("ign", "CD200 ignition power (not used)", "from", PIN_IGN),
+    ("running", "Engine running", "to", PIN_RUNNING), ("hitemp", "High coolant temp", "to", PIN_HITEMP), ("lowoil", "Low oil pressure", "to", PIN_LOWOIL),
+    ("glead", "CD200 G lead grounded", "to", PIN_GLEAD), ("pstart", "Start pushbutton", "to", PIN_PSTART), ("kill", "Kill knob pulled", "to", PIN_KILL), ("ovr", "Murphy override on", "to", PIN_OVR),
+]
+WIRING_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wiring.json")
+WIRING = {k: d for k, _, _, d in TERMINALS}
+wlock = threading.Lock()
+
+def wiring_load():
+    try:
+        with open(WIRING_FILE) as f: saved = json.load(f)
+        for k in WIRING:
+            if k in saved and (saved[k] is None or isinstance(saved[k], int)): WIRING[k] = saved[k]
+    except Exception:
+        pass
+
+def wiring_save():
+    try:
+        with open(WIRING_FILE, "w") as f: json.dump(WIRING, f, indent=1)
+    except Exception:
+        pass
+
+def wiring_set(k, gpio):
+    """Returns an error text or None. gpio None = unwired."""
+    if k not in WIRING: return "unknown terminal " + str(k)
+    if gpio is not None:
+        if not (0 <= gpio <= 39): return "GPIO must be 0 to 39"
+        for k2, g2 in WIRING.items():
+            if k2 != k and g2 == gpio: return "GPIO %d is already wired to %s" % (gpio, k2)
+    with wlock: WIRING[k] = gpio; wiring_save()
+    return None
+
 STATE_GLEAD, STATE_KILL, STATE_OVR, STATE_PSTART = 16, 32, 64, 128   # more bits in the state register
 
 regs = [0] * 128
@@ -81,23 +119,23 @@ def http(url, data=None):
 
 def physics_loop(host_url, hz=20, auto=True, cold=False):
     e = Engine(auto=auto, cold=cold); dt = 1.0 / hz; link_ok = None
+    lastW = {}
     while True:
         t0 = time.time()
         opening = closing = start = fuel = ign = False
         try:
             pins = json.loads(http(host_url + "/twin/pins"))
             out = pins["out"]
-            opening = out.get(str(PIN_OPEN), 0) == 1
-            closing = out.get(str(PIN_CLOSE), 0) == 1
-            start = out.get(str(PIN_START), 0) == 1
-            fuel = out.get(str(PIN_FUEL), 0) == 1
-            ign = out.get(str(PIN_IGN), 0) == 1
+            with wlock: W = dict(WIRING)
+            on = lambda k: W[k] is not None and out.get(str(W[k]), 0) == 1
+            opening, closing, start, fuel, ign = on("open"), on("close"), on("start"), on("fuel"), on("ign")
             e.step(dt, opening, closing, start, fuel, ign); publish(e)
-            http(host_url + "/twin/pin", "%d %d\n%d %d\n%d %d\n" % (
-                PIN_RUNNING, 1 if e.rpm > 400 else 0,
-                PIN_HITEMP, 1 if e.cool > 210 else 0,
-                PIN_LOWOIL, 1 if (e.rpm > 400 and e.oil < 15) else 0)
-                + "%d %d\n%d %d\n%d %d\n%d %d\n" % (PIN_GLEAD, 1 if e.m.g_lead else 0, PIN_PSTART, 1 if panel["start"] else 0, PIN_KILL, 1 if panel["kill"] else 0, PIN_OVR, 1 if e.m.override else 0))
+            sig = [("running", e.rpm > 400), ("hitemp", e.cool > 210), ("lowoil", e.rpm > 400 and e.oil < 15), ("glead", e.m.g_lead),
+                   ("pstart", panel["start"]), ("kill", panel["kill"]), ("ovr", e.m.override)]
+            body = "".join("%d %d\n" % (W[k], 1 if v else 0) for k, v in sig if W[k] is not None)
+            body += "".join("%d 0\n" % lastW[k] for k, v in sig if lastW.get(k) is not None and lastW[k] != W[k])   # a signal that was rewired releases its old pin
+            lastW.update(W)
+            http(host_url + "/twin/pin", body)
             if link_ok is not True: print("host link up"); link_ok = True
         except Exception:
             if link_ok is not False: print("waiting for twin host at", host_url); link_ok = False
@@ -146,6 +184,21 @@ class Ctl(BaseHTTPRequestHandler):
         if u.path == "/panel":                     # /panel?kill=1&override=0&start=1 (any subset), 0 or 1
             for k in panel:
                 if k in q: panel[k] = (q[k][0] in ("1", "true", "on"))
+        if u.path == "/wiring":                    # /wiring?set=key:gpio (empty gpio = unwire, repeat set=), /wiring?reset=1
+            err = None
+            if "reset" in q:
+                with wlock:
+                    for k, _, _, d in TERMINALS: WIRING[k] = d
+                    wiring_save()
+            for s in q.get("set", []):
+                k, _, g = s.partition(":")
+                try: err = wiring_set(k, int(g) if g.strip() != "" else None)
+                except ValueError: err = "bad GPIO number"
+                if err: break
+            with wlock: body = json.dumps({"ok": err is None, "err": err, "wiring": dict(WIRING), "terminals": [{"key": k, "label": l, "dir": d, "default": df} for k, l, d, df in TERMINALS]}).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json")
+            for k, v in CORS.items(): self.send_header(k, v)
+            self.end_headers(); self.wfile.write(body); return
         with lock: snap = {"regs": {"rpm": regs[R_RPM], "oil_x10": regs[R_OILP], "coolant_x10": regs[R_COOL], "throttle_x10": regs[R_THR]}, "model": dict(last)}
         body = json.dumps({"faults": sorted(faults), "panel": dict(panel), **snap}).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json")
@@ -164,6 +217,7 @@ async def main():
     ap.add_argument("--host-url", default="http://127.0.0.1:9092")
     ap.add_argument("--cold", action="store_true", help="real start sequence: engine begins stopped and cold, the ladder must crank, open the gas and switch the ignition on (pins 27, 28, 29)")
     a = ap.parse_args()
+    wiring_load()
     threading.Thread(target=physics_loop, args=(a.host_url, 20, not a.cold, a.cold), daemon=True).start()
     threading.Thread(target=HTTPServer(("127.0.0.1", a.ctl_port), Ctl).serve_forever, daemon=True).start()
     srv = await asyncio.start_server(modbus_client, "127.0.0.1", a.modbus_port)

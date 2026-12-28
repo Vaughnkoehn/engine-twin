@@ -82,6 +82,11 @@ python3 sim/engine_sim.py          # Windows: python sim\engine_sim.py
 ```
 In espLadder set the device address to `127.0.0.1:9092`, open `demo/rpm_hold.ladder.json`, download and run.
 
+## ESP32 Pins tab (wiring map)
+The engine page (`web/engine.html`) has two tabs at the top: **3D Engine** and **ESP32 Pins**. The Pins tab shows the ESP32 DevKit V1 (30 pin) and the 12 signals of the engine sim: five that the ladder drives (throttle open, throttle close, starter relay, gas valve, ignition power) and seven the sim drives into the ladder (engine running, high coolant temp, low oil, G lead grounded, start pushbutton, kill knob, override). Pick the pin for each signal in the list, or click a row and then a pin on the board. The tab refuses an output on an input-only pin (34, 35, 36, 39), a pin used twice, and pins that are not on the board (the old defaults 28, 29, 37 and 38 show red until you move them). Boot strap pins (2, 5, 12, 15) are marked.
+- Linked mode (`engine.html?link=http://127.0.0.1:5021`): the sim keeps the map (`GET /wiring`, `/wiring?set=key:gpio`, `/wiring?reset=1`, saved in `sim/wiring.json`) and really moves the signal to that GPIO number on the host, so the ladder tags must use the same pin. Lights show live pin states from the twin host (`http://127.0.0.1:9092/twin/pins`, change with `?host=`).
+- Demo mode (no link): the map is only saved in the browser.
+
 ## Engine model
 - Registers (CD200 style, 40009 is offset 8): RPM 40009, oil pressure x10 40010, coolant F x10 40011, supply volts x10 40012, running 40013, throttle position x10 40014.
 - Throttle actuator: ladder output pin 25 opens, pin 26 closes (about 8 percent of stroke per second). Idle is about 700 RPM at zero throttle, rated 1800.

@@ -41,8 +41,56 @@
   .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:13px}
   kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 7px;border:1px solid #c3ccd3;border-bottom-width:2px;border-radius:6px;background:#fff;font:600 12px ui-monospace,monospace;color:#1d2328}
   .tip{color:#6a7782;font-size:12px;margin-top:12px}
+  #tabs{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:#fbfcfd;border:1px solid #c3ccd3;border-radius:10px;padding:3px;z-index:9;box-shadow:0 2px 8px #0002}
+  #tabs button{border:0;background:none;padding:7px 16px;border-radius:7px;font:600 13px system-ui,sans-serif;color:#44505a;cursor:pointer}
+  #tabs button.on{background:#1d2328;color:#fff}
+  #pins{position:fixed;inset:0;z-index:8;background:#eef1f4;display:none;overflow:auto;font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color:#1d2328}
+  #pins.open{display:block}
+  .pw{position:relative;max-width:1100px;margin:58px auto 30px;padding:0 16px;display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:0 26px}
+  .pw h2{margin:0 0 2px;font:700 19px system-ui,sans-serif}.pw .sub{color:#6a7782;font-size:12px;margin-bottom:10px}
+  .pcard{background:#fff;border:1px solid #dde3e8;border-radius:12px;padding:12px 12px 8px}
+  .pcard h3{margin:8px 0 6px;font:700 12px system-ui,sans-serif;color:#6a7782;text-transform:uppercase;letter-spacing:.9px}
+  .trow{display:grid;grid-template-columns:14px 1fr 132px;gap:8px;align-items:center;padding:5px 6px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+  .trow:hover{background:#f4f7f9}.trow.sel{background:#fff6d6;border-color:#e0b92a}
+  .trow .nm{font-size:13px;line-height:1.2}.trow .nm small{display:block;color:#6a7782;font-size:11px}
+  .led{width:11px;height:11px;border-radius:50%;background:#c9d1d7;border:1px solid #9aa6af}.led.on{background:#2fbf59;border-color:#1c8a3d;box-shadow:0 0 6px #2fbf59aa}
+  .trow select{font:12px ui-monospace,monospace;padding:3px 2px;border:1px solid #c3ccd3;border-radius:6px;background:#fff;width:100%}
+  .trow.bad select{border-color:#d23b2e;color:#b3261e}
+  #pmsg{min-height:18px;margin:8px 2px 2px;font-size:12px;color:#8a5a00}
+  #pstat{font-size:12px;color:#6a7782;margin:8px 2px 0}
+  .pbtns{display:flex;gap:6px;margin-top:8px}.pbtns button{flex:1;border:1px solid #c3ccd3;background:#fbfcfd;border-radius:8px;padding:6px;font:600 12px system-ui,sans-serif;cursor:pointer}
+  #brd{position:relative;margin:74px auto 0;width:300px}
+  .esp{position:relative;margin:0 auto;width:200px;background:#1b2a3a;border-radius:10px;padding:46px 0 30px;color:#cfe1f2;box-shadow:0 3px 12px #0003}
+  .esp .ant{position:absolute;top:0;left:0;right:0;height:38px;background:#2c3e50;border-radius:10px 10px 0 0;border-bottom:3px solid #c9a227;text-align:center;font:700 10px monospace;line-height:38px;color:#c9a227}
+  .esp .usb{position:absolute;bottom:0;left:70px;width:60px;height:20px;background:#9aa6af;border-radius:3px 3px 0 0}
+  .esp .chip{position:absolute;top:60px;left:55px;width:90px;height:90px;background:#0e1620;border:1px solid #3b4d60;border-radius:4px;text-align:center;font:700 11px monospace;line-height:90px;color:#7e92a6}
+  .pr{position:relative;height:26px;display:flex;align-items:center}
+  .pp{position:absolute;display:flex;align-items:center;gap:6px;font:11px ui-monospace,monospace;cursor:pointer}
+  .pp.L{right:100%;margin-right:-6px;flex-direction:row-reverse}.pp.R{left:100%;margin-left:-6px}
+  .pp .pad{width:13px;height:13px;border-radius:50%;background:#c9a227;border:2px solid #7d6416;box-sizing:border-box;flex:none}
+  .pp.io .pad{background:#5ad07a;border-color:#2d8a49}.pp.i .pad{background:#6fb3ff;border-color:#2c6fb5}.pp.no .pad{background:#7b8794;border-color:#4b5560}
+  .pp.warn .pad{outline:2px solid #ffb02e}.pp.used .pad{background:#ffe066;border-color:#a88a00}.pp.hot .pad{box-shadow:0 0 8px 3px #2fbf59}
+  .pp .lb{white-space:nowrap;padding:1px 5px;border-radius:5px;color:#1d2328;background:#fff;border:1px solid #c3ccd3}.pp.no .lb{opacity:.55}.pp.used .lb{background:#fff3b8;border-color:#d8b82a}
+  .pp .tl{white-space:nowrap;font:600 11px system-ui,sans-serif;color:#7a5a00;background:#fff3b8;border:1px solid #d8b82a;border-radius:5px;padding:1px 5px}
+  .pnum{position:absolute;font:9px ui-monospace,monospace;color:#8fa6bb;top:7px}.pr .pnum.L{left:14px}.pr .pnum.R{right:14px}
+  #wires{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#55616c;margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 </style></head><body>
 <div id="stage"></div>
+<div id="tabs"><button data-t="3d" class="on">3D Engine</button><button data-t="pins">ESP32 Pins</button></div>
+<div id="pins"><div class="pw" id="pw">
+  <div>
+    <h2>Engine sim wiring</h2><div class="sub">Each row is a signal from the engine sim. Pick the ESP32 pin it is wired to, or click a row and then a pin on the board.</div>
+    <div class="pcard" id="tlist"></div>
+    <div id="pmsg"></div><div id="pstat"></div>
+    <div class="pbtns"><button id="pReset">Reset to defaults</button><button id="pCopy">Copy wiring list</button></div>
+  </div>
+  <div><h2>ESP32 DevKit V1 (30 pin)</h2><div class="sub">Top view, antenna up, USB at the bottom. Yellow pins are wired. Lit green means the pin is high on the twin right now.</div>
+    <div id="brd"><svg id="wires"></svg><div class="esp" id="esp"><div class="ant">ESP-WROOM-32</div><div class="chip">ESP32</div><div class="usb"></div><div id="prows"></div></div></div>
+    <div class="legend"><span><i style="background:#5ad07a"></i>input and output</span><span><i style="background:#6fb3ff"></i>input only</span><span><i style="background:#7b8794"></i>power or reserved</span><span><i style="background:#ffe066"></i>wired</span><span><i style="background:#c9a227;outline:2px solid #ffb02e"></i>boot strap pin</span></div>
+  </div>
+</div></div>
+
 <div id="hudwrap"><div id="hud"></div><button id="hudtab">Engine info</button></div>
 <div id="ed"><b id="edName">Edit mode: click a part</b><div class="s" id="edOff">Drag the arrows, or nudge with the buttons. Arrow keys: west/east, north/south; PageUp/PageDown: up/down. Shift = 10 mm.</div>
   <div class="g"><button data-n="x-">west</button><button data-n="z-">north</button><button data-n="y+">up</button><button data-n="x+">east</button><button data-n="z+">south</button><button data-n="y-">down</button></div>
@@ -953,5 +1001,133 @@ if (shot) {
   window.__go = go; window.__ready = true;
   let last = performance.now();
   (function loop(now) { requestAnimationFrame(loop); now = now || performance.now(); try { tick((now - last) / 1000, now); } catch (e) { console.error(e); } last = now; controls.update(); renderer.render(scene, camera); })(performance.now());
+}
+// ---------- ESP32 Pins tab: wire each engine sim signal to a pin on the ESP32 DevKit V1. Linked mode: the sim keeps the map (/wiring) and the twin host shows live pin states. ----------
+{
+  const TERMS = [  // same keys and defaults as TERMINALS in sim/engine_sim.py
+    ['open', 'Throttle actuator open', 'from', 25], ['close', 'Throttle actuator close', 'from', 26], ['start', 'Starter relay', 'from', 27], ['fuel', 'Gas valve', 'from', 28],
+    ['ign', 'CD200 ignition power (not used)', 'from', 29],
+    ['running', 'Engine running', 'to', 32], ['hitemp', 'High coolant temp', 'to', 33], ['lowoil', 'Low oil pressure', 'to', 34], ['glead', 'CD200 G lead grounded', 'to', 35],
+    ['pstart', 'Start pushbutton', 'to', 36], ['kill', 'Kill knob pulled', 'to', 37], ['ovr', 'Murphy override on', 'to', 38]];
+  const SIDE = { L: [['EN'], ['VP', 36], ['VN', 39], ['D34', 34], ['D35', 35], ['D32', 32], ['D33', 33], ['D25', 25], ['D26', 26], ['D27', 27], ['D14', 14], ['D12', 12], ['D13', 13], ['GND'], ['VIN']],
+                 R: [['D23', 23], ['D22', 22], ['TX0', 1], ['RX0', 3], ['D21', 21], ['D19', 19], ['D18', 18], ['D5', 5], ['TX2', 17], ['RX2', 16], ['D4', 4], ['D2', 2], ['D15', 15], ['GND'], ['3V3']] };
+  const INONLY = new Set([34, 35, 36, 39]), RESERVED = { 1: 'UART0 TX (programming and serial)', 3: 'UART0 RX (programming and serial)' };
+  const WARN = { 2: 'Boot strap, on-board LED', 5: 'Boot strap', 12: 'Boot strap, must be low at boot', 15: 'Boot strap' };
+  const ONBOARD = new Set(); for (const s of ['L', 'R']) for (const [, g] of SIDE[s]) if (g != null && !RESERVED[g]) ONBOARD.add(g);
+  const HOSTURL = Q.get('host') || 'http://127.0.0.1:9092', KEY = 'engine_wiring_v1';
+  let wiring = {}, sel = null, live = { in: {}, out: {} }, hostOk = false, open = false, msg = '';
+  for (const [k, , , d] of TERMS) wiring[k] = d;
+  if (!LINK) { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) for (const k in wiring) if (k in s) wiring[k] = s[k]; } catch (e) {} }
+  const $p = (id) => document.getElementById(id), dirOf = (k) => TERMS.find((t) => t[0] === k)[2];
+  const used = (g, except) => Object.keys(wiring).find((k) => k !== except && wiring[k] === g);
+  function okFor(k, g) {                                                            // null = fine, else why not
+    if (g == null) return null;
+    if (!ONBOARD.has(g)) return RESERVED[g] ? 'GPIO ' + g + ' is ' + RESERVED[g] : 'GPIO ' + g + ' is not on this board';
+    if (dirOf(k) === 'from' && INONLY.has(g)) return 'GPIO ' + g + ' is input only, so it cannot be driven by a ladder output';
+    const u = used(g, k); if (u) return 'GPIO ' + g + ' is already wired to ' + TERMS.find((t) => t[0] === u)[1];
+    return null;
+  }
+  function say(t) { msg = t; $p('pmsg').textContent = t; }
+  function save() { if (!LINK) try { localStorage.setItem(KEY, JSON.stringify(wiring)); } catch (e) {} }
+  async function setWire(k, g) {
+    const why = okFor(k, g); if (why) { say(why); return render(); }
+    if (LINK) {
+      try { const j = await (await fetch(LINK + '/wiring?set=' + k + ':' + (g == null ? '' : g))).json(); wiring = j.wiring; if (!j.ok) say(j.err || 'the sim refused that'); else say(''); }
+      catch (e) { say('Could not reach the sim at ' + LINK); }
+    } else { wiring[k] = g; save(); say(''); }
+    render();
+  }
+  function mk(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function render() {
+    const tl = $p('tlist'); tl.innerHTML = '';
+    for (const [grp, title] of [['from', 'From the ESP32 (ladder outputs, the sim reads them)'], ['to', 'To the ESP32 (the sim drives them, ladder inputs)']]) {
+      tl.appendChild(mk('h3', '', title));
+      for (const [k, label, dir] of TERMS.filter((t) => t[2] === grp)) {
+        const g = wiring[k], row = mk('div', 'trow' + (k === sel ? ' sel' : '') + (g != null && okFor(k, g) ? ' bad' : ''));
+        row.dataset.k = k; row.appendChild(mk('div', 'led')); row.lastChild.dataset.led = k;
+        row.appendChild(mk('div', 'nm', label + '<small>' + (dir === 'from' ? 'ladder output' : 'ladder input') + '</small>'));
+        const s = mk('select'); s.appendChild(new Option('not wired', ''));
+        if (g != null && !ONBOARD.has(g)) s.appendChild(new Option('GPIO ' + g + ' (no pin)', g));
+        for (const side of ['L', 'R']) for (const [nm, p] of SIDE[side]) {
+          if (p == null || RESERVED[p] || (dir === 'from' && INONLY.has(p))) continue;
+          const u = used(p, k), o = new Option('GPIO ' + p + (u ? ' (in use)' : ''), p); o.disabled = !!u; s.appendChild(o);
+        }
+        s.value = g == null ? '' : String(g);
+        s.onchange = () => setWire(k, s.value === '' ? null : +s.value); s.onclick = (e) => e.stopPropagation();
+        row.appendChild(s);
+        row.onclick = () => { sel = sel === k ? null : k; say(sel ? 'Now click a pin on the board for: ' + label : ''); render(); };
+        tl.appendChild(row);
+      }
+    }
+    const rows = $p('prows'); rows.innerHTML = '';
+    for (let i = 0; i < 15; i++) {
+      const r = mk('div', 'pr');
+      for (const side of ['L', 'R']) {
+        const [nm, p] = SIDE[side][i], hasG = p != null, none = !hasG || !!RESERVED[p], io = hasG && !none && !INONLY.has(p);
+        const u = hasG ? used(p) : null, el = mk('div', 'pp ' + side + (none ? ' no' : io ? ' io' : ' i') + (WARN[p] ? ' warn' : '') + (u ? ' used' : ''));
+        el.dataset.g = hasG ? p : ''; el.dataset.side = side;
+        const pad = mk('span', 'pad'); const lb = mk('span', 'lb', nm + (hasG && !/^D\d/.test(nm) ? ' (' + p + ')' : ''));
+        if (u) { const tg = mk('span', 'tl', TERMS.find((t) => t[0] === u)[1]); el.append(pad, lb, tg); } else el.append(pad, lb);
+        el.title = hasG ? (WARN[p] || RESERVED[p] || (INONLY.has(p) ? 'Input only, no pull resistors' : 'GPIO ' + p)) : nm;
+        el.onclick = () => {
+          if (!hasG || none) return say(nm + ' is not a usable GPIO');
+          if (sel) { const k = sel; sel = null; setWire(k, p); } else if (u) { sel = u; say('Moving: ' + TERMS.find((t) => t[0] === u)[1] + '. Click its new pin, or pick "not wired" in the list.'); render(); }
+        };
+        r.appendChild(el);
+      }
+      r.appendChild(mk('span', 'pnum L', i + 1)); r.appendChild(mk('span', 'pnum R', i + 1));
+      rows.appendChild(r);
+    }
+    requestAnimationFrame(drawWires); paintLive();
+  }
+  function paintLive() {
+    for (const [k, , dir] of TERMS) {
+      const g = wiring[k], v = g != null && (dir === 'from' ? live.out : live.in)[g] === 1, led = document.querySelector('[data-led="' + k + '"]'); if (led) led.classList.toggle('on', v);
+    }
+    document.querySelectorAll('.pp').forEach((e) => { const g = +e.dataset.g; e.classList.toggle('hot', !!g && (live.in[g] === 1 || live.out[g] === 1)); });
+    $p('pstat').textContent = hostOk ? 'Live pin states from the twin host at ' + HOSTURL : 'Twin host not reachable at ' + HOSTURL + ' (start build/engine-twin to see live pin states)';
+  }
+  function drawWires() {
+    const svg = $p('wires'), box = $p('brd').getBoundingClientRect(); svg.innerHTML = '';
+    const palette = ['#d9822b', '#2b7fd9', '#2fa35a', '#b04fc7', '#d23b6a', '#3aa6a6', '#8a6d1a', '#5a6bd9', '#c0562b', '#4e8f2f', '#7a3fb5', '#2a8fa0'];
+    let n = 0, top = box.top - 16, lane = 0;
+    for (const [k, , dir] of TERMS) {
+      const g = wiring[k]; if (g == null) { n++; continue; }
+      const row = document.querySelector('.trow[data-k="' + k + '"]'), pin = document.querySelector('.pp[data-g="' + g + '"] .pad');
+      if (!row || !pin) { n++; continue; }
+      const a = row.querySelector('select').getBoundingClientRect(), el = pin.parentElement, e = el.getBoundingClientRect(), side = el.dataset.side, esp = $p('esp').getBoundingClientRect();
+      const x1 = a.right - box.left + 3, y1 = a.top + a.height / 2 - box.top, y2 = e.top + e.height / 2 - box.top;
+      const col = palette[n % palette.length]; let d;
+      if (side === 'L') { const xb = e.left - box.left - 4, xm = esp.left - box.left - 190 - (n % 8) * 6; d = 'M' + x1 + ',' + y1 + ' H' + xm + ' V' + y2 + ' H' + xb; }
+      else { const xb = e.right - box.left + 4, xr = esp.right - box.left + 120 + (n % 8) * 6, yt = -14 - (lane++ % 8) * 6; d = 'M' + x1 + ',' + y1 + ' H' + (x1 + 10 + (n % 5) * 4) + ' V' + yt + ' H' + xr + ' V' + y2 + ' H' + xb; }
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', col); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linejoin', 'round'); p.setAttribute('opacity', '.85');
+      svg.appendChild(p); n++;
+    }
+  }
+  async function poll() {
+    if (!open) return;
+    try { live = await (await fetch(HOSTURL + '/twin/pins')).json(); hostOk = true; } catch (e) { hostOk = false; live = { in: {}, out: {} }; }
+    paintLive();
+  }
+  async function loadWiring() {
+    if (!LINK) return;
+    try { const j = await (await fetch(LINK + '/wiring')).json(); wiring = j.wiring; } catch (e) { say('Could not reach the sim at ' + LINK + ', showing the default wiring'); }
+    render();
+  }
+  function show(t) {
+    open = t === 'pins'; $p('pins').classList.toggle('open', open);
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+    document.body.classList.toggle('pinsopen', open);
+    if (open) { loadWiring(); render(); poll(); }
+  }
+  document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show(b.dataset.t)));
+  $p('pReset').onclick = async () => { if (LINK) { try { wiring = (await (await fetch(LINK + '/wiring?reset=1')).json()).wiring; } catch (e) {} } else { for (const [k, , , d] of TERMS) wiring[k] = d; save(); } say('Back to the default wiring'); render(); };
+  $p('pCopy').onclick = () => {
+    const t = TERMS.map(([k, l, d]) => l + ' (' + (d === 'from' ? 'ladder output' : 'ladder input') + '): ' + (wiring[k] == null ? 'not wired' : 'GPIO ' + wiring[k])).join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => say('Wiring list copied'), () => say(t));
+  };
+  setInterval(poll, 300); addEventListener('resize', () => { if (open) drawWires(); });
+  window.__pins = { show, render, wiring: () => wiring, setWire, sel: (k) => { sel = k; render(); } };
+  addEventListener('keydown', (e) => { if (open) e.stopImmediatePropagation(); }, true);          // typing in the pins tab must not start the engine
 }
 </script></body></html>
