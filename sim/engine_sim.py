@@ -28,6 +28,7 @@ PIN_GLEAD, PIN_PSTART, PIN_KILL, PIN_OVR = 35, 36, 37, 38   # inputs to the ladd
 TERMINALS = [  # key, label, direction, default GPIO
     ("open", "Throttle actuator open", "from", PIN_OPEN), ("close", "Throttle actuator close", "from", PIN_CLOSE),
     ("start", "Starter relay", "from", PIN_START), ("fuel", "Gas valve", "from", PIN_FUEL), ("ign", "CD200 ignition power (not used)", "from", PIN_IGN),
+    ("rs485_tx", "RS-485 TX to the CD200", "serial", 17), ("rs485_rx", "RS-485 RX from the CD200", "serial", 16), ("rs485_de", "RS-485 direction (DE and RE)", "serial", 4),
     ("running", "Engine running", "to", PIN_RUNNING), ("hitemp", "High coolant temp", "to", PIN_HITEMP), ("lowoil", "Low oil pressure", "to", PIN_LOWOIL),
     ("glead", "CD200 G lead grounded", "to", PIN_GLEAD), ("pstart", "Start pushbutton", "to", PIN_PSTART), ("kill", "Kill knob pulled", "to", PIN_KILL), ("ovr", "Murphy override on", "to", PIN_OVR),
 ]

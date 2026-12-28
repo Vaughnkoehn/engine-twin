@@ -74,6 +74,9 @@
   .pp .tl{white-space:nowrap;font:600 11px system-ui,sans-serif;color:#7a5a00;background:#fff3b8;border:1px solid #d8b82a;border-radius:5px;padding:1px 5px}
   .pnum{position:absolute;font:9px ui-monospace,monospace;color:#8fa6bb;top:7px}.pr .pnum.L{left:14px}.pr .pnum.R{right:14px}
   #wires{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .pcard h3.fold{cursor:pointer}.trow.dim{opacity:.72}.pp .tl.dimtag{background:#eef1f4;border-color:#c3ccd3;color:#6a7782;font-weight:500}
+  .rcard{background:#fff;border:1px solid #dde3e8;border-radius:12px;padding:12px 14px;margin-top:14px;font-size:12px;max-width:560px}.rcard h3{margin:0 0 6px;font:700 12px system-ui,sans-serif;color:#6a7782;text-transform:uppercase;letter-spacing:.9px}
+  .rcard table{border-collapse:collapse;width:100%}.rcard td,.rcard th{text-align:left;padding:2px 6px 2px 0;vertical-align:top}.rcard th{color:#6a7782;font-weight:600}.rcard code{font:11px ui-monospace,monospace;background:#eef1f4;border-radius:4px;padding:0 4px}.rcard p{margin:6px 0 0;color:#6a7782}
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#55616c;margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 </style></head><body>
 <div id="stage"></div>
@@ -88,6 +91,16 @@
   <div><h2>ESP32 DevKit V1 (30 pin)</h2><div class="sub">Top view, antenna up, USB at the bottom. Yellow pins are wired. Lit green means the pin is high on the twin right now.</div>
     <div id="brd"><svg id="wires"></svg><div class="esp" id="esp"><div class="ant">ESP-WROOM-32</div><div class="chip">ESP32</div><div class="usb"></div><div id="prows"></div></div></div>
     <div class="legend"><span><i style="background:#5ad07a"></i>input and output</span><span><i style="background:#6fb3ff"></i>input only</span><span><i style="background:#7b8794"></i>power or reserved</span><span><i style="background:#ffe066"></i>wired</span><span><i style="background:#c9a227;outline:2px solid #ffb02e"></i>boot strap pin</span></div>
+    <div class="rcard"><h3>What the real CD200 gives over Modbus</h3>
+      <table><tr><th>Address</th><th>Item</th></tr>
+      <tr><td><code>10006</code> <code>10009</code> <code>10010</code></td><td>Firing, Cranking, Running (status bits)</td></tr>
+      <tr><td><code>10001</code> to <code>10005</code></td><td>Syncing, InSync1, InSync2, Purging, Trying</td></tr>
+      <tr><td><code>10012</code> <code>10014</code></td><td>G lead shutdown grounded, G lead shutdown logged</td></tr>
+      <tr><td><code>10013</code> <code>10015</code> <code>10016</code></td><td>Remote shutdown present, remote shutdown logged, overspeed shutdown logged</td></tr>
+      <tr><td><code>10017</code> to <code>10024</code></td><td>Watchdog resets, checksum error, low supply voltage, no charge, open or shorted primary, open secondary</td></tr>
+      <tr><td><code>30005</code></td><td>RPM</td></tr><tr><td><code>30006</code></td><td>Timing, signed, tenths of a degree</td></tr><tr><td><code>30017</code></td><td>Supply voltage, tenths of a volt</td></tr>
+      <tr><td><code>40009</code> <code>40010</code> <code>40011</code></td><td>Overspeed setpoint, crank to run rpm, low supply voltage limit (settings)</td></tr></table>
+      <p>From the public CD200D manual (Modbus RTU, 9600 8N1, up to 32 registers per read), so check it against your unit. It has no oil pressure, coolant temperature or throttle register. The twin does not serve this map yet: it still serves its own made-up registers (rpm 40009, oil 40010, coolant 40011, volts 40012, throttle 40014).</p></div>
   </div>
 </div></div>
 
@@ -1004,11 +1017,18 @@ if (shot) {
 }
 // ---------- ESP32 Pins tab: wire each engine sim signal to a pin on the ESP32 DevKit V1. Linked mode: the sim keeps the map (/wiring) and the twin host shows live pin states. ----------
 {
-  const TERMS = [  // same keys and defaults as TERMINALS in sim/engine_sim.py
-    ['open', 'Throttle actuator open', 'from', 25], ['close', 'Throttle actuator close', 'from', 26], ['start', 'Starter relay', 'from', 27], ['fuel', 'Gas valve', 'from', 28],
-    ['ign', 'CD200 ignition power (not used)', 'from', 29],
-    ['running', 'Engine running', 'to', 32], ['hitemp', 'High coolant temp', 'to', 33], ['lowoil', 'Low oil pressure', 'to', 34], ['glead', 'CD200 G lead grounded', 'to', 35],
-    ['pstart', 'Start pushbutton', 'to', 36], ['kill', 'Kill knob pulled', 'to', 37], ['ovr', 'Murphy override on', 'to', 38]];
+  // key, label, direction (from = ladder output, to = ladder input, serial = UART), default GPIO, group, note
+  const TERMS = [
+    ['start', 'Starter relay', 'from', 27, 'wire', 'may come through the Altronic instead (not confirmed)'], ['pstart', 'Start pushbutton', 'to', 36, 'wire', 'panel switch'],
+    ['kill', 'Kill knob pulled', 'to', 37, 'wire', 'panel switch'], ['ovr', 'Murphy override on', 'to', 38, 'wire', 'panel switch'],
+    ['rs485_tx', 'RS-485 TX (to the transceiver DI)', 'serial', 17, 'serial', 'UART2 TX'], ['rs485_rx', 'RS-485 RX (from the transceiver RO)', 'serial', 16, 'serial', 'UART2 RX'],
+    ['rs485_de', 'RS-485 direction (DE and RE)', 'serial', 4, 'serial', 'drive high to send'],
+    ['running', 'Engine running', 'to', 32, 'mb', 'CD200 Running flag (10010)'], ['glead', 'G lead shutdown grounded', 'to', 35, 'mb', 'CD200 flag (10012), a Murphy trip or the kill knob shows here'],
+    ['hitemp', 'High coolant temp', 'to', 33, 'mb', 'no CD200 register, it shows up as a G lead shutdown'], ['lowoil', 'Low oil pressure', 'to', 34, 'mb', 'no CD200 register, it shows up as a G lead shutdown'],
+    ['open', 'Throttle actuator open', 'from', 25, 'test', 'no actuator installed (manual cable)'], ['close', 'Throttle actuator close', 'from', 26, 'test', 'no actuator installed (manual cable)'],
+    ['fuel', 'Gas valve', 'from', 28, 'test', 'manual valve, no wire'], ['ign', 'CD200 ignition power', 'from', 29, 'test', 'always powered, not used']];
+  const GROUPS = [['wire', 'Wires to the ESP32', false], ['serial', 'RS-485 Modbus link to the CD200 (9600 8N1)', false], ['mb', 'Comes over Modbus on the real engine (virtual pins here, for testing)', true], ['test', 'Not on the real engine (kept so test ladders still run)', true]];
+  const collapsed = { mb: true, test: true };
   const SIDE = { L: [['EN'], ['VP', 36], ['VN', 39], ['D34', 34], ['D35', 35], ['D32', 32], ['D33', 33], ['D25', 25], ['D26', 26], ['D27', 27], ['D14', 14], ['D12', 12], ['D13', 13], ['GND'], ['VIN']],
                  R: [['D23', 23], ['D22', 22], ['TX0', 1], ['RX0', 3], ['D21', 21], ['D19', 19], ['D18', 18], ['D5', 5], ['TX2', 17], ['RX2', 16], ['D4', 4], ['D2', 2], ['D15', 15], ['GND'], ['3V3']] };
   const INONLY = new Set([34, 35, 36, 39]), RESERVED = { 1: 'UART0 TX (programming and serial)', 3: 'UART0 RX (programming and serial)' };
@@ -1016,15 +1036,15 @@ if (shot) {
   const ONBOARD = new Set(); for (const s of ['L', 'R']) for (const [, g] of SIDE[s]) if (g != null && !RESERVED[g]) ONBOARD.add(g);
   const HOSTURL = Q.get('host') || 'http://127.0.0.1:9092', KEY = 'engine_wiring_v1';
   let wiring = {}, sel = null, live = { in: {}, out: {} }, hostOk = false, open = false, msg = '';
-  for (const [k, , , d] of TERMS) wiring[k] = d;
+  for (const t of TERMS) wiring[t[0]] = t[3];
   if (!LINK) { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) for (const k in wiring) if (k in s) wiring[k] = s[k]; } catch (e) {} }
-  const $p = (id) => document.getElementById(id), dirOf = (k) => TERMS.find((t) => t[0] === k)[2];
+  const $p = (id) => document.getElementById(id), dirOf = (k) => TERMS.find((t) => t[0] === k)[2], termOf = (k) => TERMS.find((t) => t[0] === k);
   const used = (g, except) => Object.keys(wiring).find((k) => k !== except && wiring[k] === g);
   function okFor(k, g) {                                                            // null = fine, else why not
     if (g == null) return null;
     if (!ONBOARD.has(g)) return RESERVED[g] ? 'GPIO ' + g + ' is ' + RESERVED[g] : 'GPIO ' + g + ' is not on this board';
-    if (dirOf(k) === 'from' && INONLY.has(g)) return 'GPIO ' + g + ' is input only, so it cannot be driven by a ladder output';
-    const u = used(g, k); if (u) return 'GPIO ' + g + ' is already wired to ' + TERMS.find((t) => t[0] === u)[1];
+    if ((dirOf(k) === 'from' || k === 'rs485_tx' || k === 'rs485_de') && INONLY.has(g)) return 'GPIO ' + g + ' is input only, so it cannot be driven as an output';
+    const u = used(g, k); if (u) return 'GPIO ' + g + ' is already wired to ' + termOf(u)[1];
     return null;
   }
   function say(t) { msg = t; $p('pmsg').textContent = t; }
@@ -1040,16 +1060,17 @@ if (shot) {
   function mk(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function render() {
     const tl = $p('tlist'); tl.innerHTML = '';
-    for (const [grp, title] of [['from', 'From the ESP32 (ladder outputs, the sim reads them)'], ['to', 'To the ESP32 (the sim drives them, ladder inputs)']]) {
-      tl.appendChild(mk('h3', '', title));
-      for (const [k, label, dir] of TERMS.filter((t) => t[2] === grp)) {
-        const g = wiring[k], row = mk('div', 'trow' + (k === sel ? ' sel' : '') + (g != null && okFor(k, g) ? ' bad' : ''));
-        row.dataset.k = k; row.appendChild(mk('div', 'led')); row.lastChild.dataset.led = k;
-        row.appendChild(mk('div', 'nm', label + '<small>' + (dir === 'from' ? 'ladder output' : 'ladder input') + '</small>'));
+    for (const [grp, title, fold] of GROUPS) {
+      const hd = mk('h3', fold ? 'fold' : '', (fold ? (collapsed[grp] ? '\u25B6 ' : '\u25BC ') : '') + title); if (fold) hd.onclick = () => { collapsed[grp] = !collapsed[grp]; render(); };
+      tl.appendChild(hd); if (fold && collapsed[grp]) continue;
+      for (const [k, label, dir, , , note] of TERMS.filter((t) => t[4] === grp)) {
+        const g = wiring[k], row = mk('div', 'trow' + (k === sel ? ' sel' : '') + (g != null && okFor(k, g) ? ' bad' : '') + (fold ? ' dim' : ''));
+        row.dataset.k = k; row.appendChild(mk('div', 'led')); row.lastChild.dataset.led = k; if (dir === 'serial') row.lastChild.style.visibility = 'hidden';
+        row.appendChild(mk('div', 'nm', label + '<small>' + note + '</small>'));
         const s = mk('select'); s.appendChild(new Option('not wired', ''));
         if (g != null && !ONBOARD.has(g)) s.appendChild(new Option('GPIO ' + g + ' (no pin)', g));
         for (const side of ['L', 'R']) for (const [nm, p] of SIDE[side]) {
-          if (p == null || RESERVED[p] || (dir === 'from' && INONLY.has(p))) continue;
+          if (p == null || RESERVED[p] || ((dir === 'from' || k === 'rs485_tx' || k === 'rs485_de') && INONLY.has(p))) continue;
           const u = used(p, k), o = new Option('GPIO ' + p + (u ? ' (in use)' : ''), p); o.disabled = !!u; s.appendChild(o);
         }
         s.value = g == null ? '' : String(g);
@@ -1067,11 +1088,11 @@ if (shot) {
         const u = hasG ? used(p) : null, el = mk('div', 'pp ' + side + (none ? ' no' : io ? ' io' : ' i') + (WARN[p] ? ' warn' : '') + (u ? ' used' : ''));
         el.dataset.g = hasG ? p : ''; el.dataset.side = side;
         const pad = mk('span', 'pad'); const lb = mk('span', 'lb', nm + (hasG && !/^D\d/.test(nm) ? ' (' + p + ')' : ''));
-        if (u) { const tg = mk('span', 'tl', TERMS.find((t) => t[0] === u)[1]); el.append(pad, lb, tg); } else el.append(pad, lb);
+        if (u) { const tg = mk('span', 'tl' + (termOf(u)[4] === 'mb' || termOf(u)[4] === 'test' ? ' dimtag' : ''), termOf(u)[1]); el.append(pad, lb, tg); } else el.append(pad, lb);
         el.title = hasG ? (WARN[p] || RESERVED[p] || (INONLY.has(p) ? 'Input only, no pull resistors' : 'GPIO ' + p)) : nm;
         el.onclick = () => {
           if (!hasG || none) return say(nm + ' is not a usable GPIO');
-          if (sel) { const k = sel; sel = null; setWire(k, p); } else if (u) { sel = u; say('Moving: ' + TERMS.find((t) => t[0] === u)[1] + '. Click its new pin, or pick "not wired" in the list.'); render(); }
+          if (sel) { const k = sel; sel = null; setWire(k, p); } else if (u) { sel = u; say('Moving: ' + termOf(u)[1] + '. Click its new pin, or pick "not wired" in the list.'); render(); }
         };
         r.appendChild(el);
       }
@@ -1123,7 +1144,7 @@ if (shot) {
   document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show(b.dataset.t)));
   $p('pReset').onclick = async () => { if (LINK) { try { wiring = (await (await fetch(LINK + '/wiring?reset=1')).json()).wiring; } catch (e) {} } else { for (const [k, , , d] of TERMS) wiring[k] = d; save(); } say('Back to the default wiring'); render(); };
   $p('pCopy').onclick = () => {
-    const t = TERMS.map(([k, l, d]) => l + ' (' + (d === 'from' ? 'ladder output' : 'ladder input') + '): ' + (wiring[k] == null ? 'not wired' : 'GPIO ' + wiring[k])).join('\n');
+    const t = TERMS.map(([k, l, d, , g]) => l + ' (' + (d === 'from' ? 'ladder output' : d === 'serial' ? 'serial' : 'ladder input') + (g === 'mb' || g === 'test' ? ', test only' : '') + '): ' + (wiring[k] == null ? 'not wired' : 'GPIO ' + wiring[k])).join('\n');
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => say('Wiring list copied'), () => say(t));
   };
   setInterval(poll, 300); addEventListener('resize', () => { if (open) drawWires(); });
