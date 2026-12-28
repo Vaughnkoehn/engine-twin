@@ -617,11 +617,11 @@ function audioStart() {
   aud.nbuf = nb; aud.noise = () => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; n.start(); return n; };
   const n1 = aud.noise(); aud.exF = c.createBiquadFilter(); aud.exF.type = 'lowpass'; aud.exF.frequency.value = 400; aud.exF.Q.value = 0.5; aud.exG = g(0); n1.connect(aud.exF); aud.exF.connect(aud.exG);   // exhaust and block rumble
   const n2 = aud.noise(); aud.vtF = c.createBiquadFilter(); aud.vtF.type = 'lowpass'; aud.vtF.frequency.value = 1800; aud.vtF.Q.value = 0.5; aud.vtG = g(0); n2.connect(aud.vtF); aud.vtF.connect(aud.vtG);       // valve train, intake and mechanical hiss
-  aud.wh = mk('triangle', 300); aud.whG = g(0); aud.wh.connect(aud.whG);                                                                                                                                   // starter gear whine
+  aud.wh = mk('triangle', 300); aud.whG = g(0); aud.wh.connect(aud.whG); aud.wh2 = mk('triangle', 600); aud.wh2.connect(aud.whG); aud.mesh = c.createBiquadFilter(); aud.mesh.type = 'bandpass'; aud.mesh.frequency.value = 1900; aud.mesh.Q.value = 0.8; aud.meshG = g(0); aud.noise().connect(aud.mesh); aud.mesh.connect(aud.meshG);                                                                                                                                   // starter gear whine
   aud.mo = mk('sawtooth', 40); aud.moF = lp(500); aud.moG = g(0, aud.moF); aud.mo.connect(aud.moG);                                                                                                       // starter motor growl
 }
 function clunk(level) { const c = aud.ctx; if (!c) return; const n = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * 0.15, c.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.02)); n.buffer = b; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const gg = c.createGain(); gg.gain.value = level; n.connect(f); f.connect(gg); gg.connect(aud.master); n.start(); }
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.02)); n.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.35; const gg = c.createGain(); gg.gain.value = level; n.connect(f); f.connect(gg); gg.connect(aud.master); n.start(); }
 // Per-event sounds for low rpm (cranking, catch, first fires): one thump per cylinder event (every 120 deg of crank, from the model's crank angle),
 // a hard low boom with a crack when the cylinder fired, a soft dull chuff when it was only compression. Pitch and level vary a little each time.
 function eventSnd(when, fired, rpm) {
@@ -649,7 +649,7 @@ function audioUpdate(s, dt) {
   aud.exF.frequency.setTargetAtTime(300 + rpm * 0.08, t, 0.05); aud.exG.gain.setTargetAtTime(ok * (running ? 0.12 * (0.6 + 0.4 * load) : 0.01), t, 0.05);
   aud.vtG.gain.setTargetAtTime(ok * Math.min(1, rpm / 1800) * 0.012 * (running ? 1 : 0.4), t, 0.05);
   const st = s.contacts ? Math.min(1, s.i_start / 1200) : 0;                                                // starter: gear whine at the ring gear tooth rate (163 teeth) and a motor growl
-  aud.wh.frequency.setTargetAtTime(Math.max(60, 163 * rpm / 60), t, 0.02); aud.whG.gain.setTargetAtTime(s.meshed && rpm > 3 ? 0.025 * (0.3 + st) : 0, t, 0.03);
+  aud.wh.frequency.setTargetAtTime(Math.max(60, 163 * rpm / 60), t, 0.02); aud.wh2.frequency.setTargetAtTime(Math.max(120, 2 * 163 * rpm / 60), t, 0.02); aud.whG.gain.setTargetAtTime(s.meshed && rpm > 3 ? 0.04 * (0.3 + st) : 0, t, 0.03); aud.meshG.gain.setTargetAtTime(s.meshed && rpm > 3 && rpm < 400 ? 0.05 * (0.3 + st) : 0, t, 0.03);
   aud.mo.frequency.setTargetAtTime(30 + rpm * 14.8 / 60, t, 0.03); aud.moG.gain.setTargetAtTime(st * 0.18, t, 0.03);
   if (s.contacts && !aud.lastContacts) clunk(0.9); if (!s.contacts && aud.lastContacts) { clunk(0.4); if (rpm > 350) ratchet(); } aud.lastContacts = s.contacts;
   if (s.meshed && !aud.lastMesh) ping(); aud.lastMesh = s.meshed;
