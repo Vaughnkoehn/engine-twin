@@ -641,13 +641,17 @@ function ratchet() { const c = aud.ctx, t = c.currentTime, n = c.createBufferSou
 function audioUpdate(s, dt) {
   if (!aud.ctx) return; const c = aud.ctx, t = c.currentTime, rpm = s.rpm, fire = s.fires !== lastFires || s.ign_ok && s.fuel_ok && rpm > 300, ok = aud.on && rpm > 3 ? 1 : 0;
   aud.master.gain.setTargetAtTime(aud.on ? 0.6 : 0, t, 0.05);
-  const load = 0.35 + 0.65 * Math.min(1, s.plate * 1.4), running = rpm > 300 && s.ign_ok;
+  // Scaling from the owner's 1670 rpm video (the only measured point). RULES ARE ASSUMED, not measured: standard engine behavior anchored at 1670 rpm and a throttle plate of about 0.8 there.
+  // r = speed ratio; ld = load relative to the reference. Tone level follows mean pressure (load) and a little speed, exhaust noise follows speed squared and load,
+  // mechanical noise (valve train, gears) follows speed only, and the low orders (the lope between cylinders) are stronger when slow and lightly loaded.
+  const REF_RPM = 1670, REF_PLATE = 0.8, r = Math.max(0.05, rpm / REF_RPM), ld = Math.min(1.4, Math.max(0.05, s.plate / REF_PLATE)), running = rpm > 300 && s.ign_ok;
+  const lopeUp = 1 + 1.6 * Math.max(0, 1 - r) * (1.4 - Math.min(1, ld));                                        // orders 1 to 2.5 get up to about 2.5x louder at idle and light load
   const blend = Math.max(0, Math.min(1, (rpm - 320) / 300));                                                  // below about 320 rpm the continuous tone is off and each event is its own thump
-  const A = ok * blend * (running ? 0.2 * (0.55 + 0.45 * load) : 0.06);                                       // firing tone amplitude
-  for (const od of aud.ords) { od.o.frequency.setTargetAtTime(rpm / 60 * od.k * (1 + 0.003 * (Math.random() - 0.5)), t, 0.03); od.gg.gain.setTargetAtTime(A * od.a, t, 0.04); }
-  aud.fireF.frequency.setTargetAtTime(running ? 500 + 300 * load : 200, t, 0.05);
-  aud.exF.frequency.setTargetAtTime(300 + rpm * 0.08, t, 0.05); aud.exG.gain.setTargetAtTime(ok * (running ? 0.12 * (0.6 + 0.4 * load) : 0.01), t, 0.05);
-  aud.vtG.gain.setTargetAtTime(ok * Math.min(1, rpm / 1800) * 0.012 * (running ? 1 : 0.4), t, 0.05);
+  const A = ok * blend * (running ? 0.2 * (0.45 + 0.55 * Math.min(1.3, ld)) * Math.pow(Math.min(1.3, r), 0.5) : 0.06);   // firing tone amplitude (0.2 at the reference)
+  for (const od of aud.ords) { od.o.frequency.setTargetAtTime(rpm / 60 * od.k * (1 + 0.003 * (Math.random() - 0.5)), t, 0.03); od.gg.gain.setTargetAtTime(A * od.a * (od.k <= 2.5 ? lopeUp : 1), t, 0.04); }
+  aud.fireF.frequency.setTargetAtTime(running ? 800 * Math.pow(Math.max(0.3, r), 0.5) * (0.75 + 0.25 * Math.min(1.3, ld)) : 200, t, 0.05);
+  aud.exF.frequency.setTargetAtTime(300 + rpm * 0.08, t, 0.05); aud.exG.gain.setTargetAtTime(ok * (running ? 0.12 * Math.pow(Math.min(1.3, r), 2) * (0.5 + 0.5 * Math.min(1.3, ld)) : 0.01), t, 0.05);
+  aud.vtG.gain.setTargetAtTime(ok * 0.012 * Math.pow(Math.min(1.3, r), 1.5) * (running ? 1 : 0.4), t, 0.05);
   const st = s.contacts ? Math.min(1, s.i_start / 1200) : 0;                                                // starter: gear whine at the ring gear tooth rate (163 teeth) and a motor growl
   aud.wh.frequency.setTargetAtTime(Math.max(60, 163 * rpm / 60), t, 0.02); aud.wh2.frequency.setTargetAtTime(Math.max(120, 2 * 163 * rpm / 60), t, 0.02); aud.whG.gain.setTargetAtTime(s.meshed && rpm > 3 ? 0.04 * (0.3 + st) : 0, t, 0.03); aud.meshG.gain.setTargetAtTime(s.meshed && rpm > 3 && rpm < 400 ? 0.05 * (0.3 + st) : 0, t, 0.03);
   aud.mo.frequency.setTargetAtTime(30 + rpm * 14.8 / 60, t, 0.03); aud.moG.gain.setTargetAtTime(st * 0.18, t, 0.03);
