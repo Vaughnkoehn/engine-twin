@@ -688,6 +688,26 @@ setTimeout(() => {                                                       // clic
   }, true);
   addEventListener('pointerup', () => { if (heldBtn) { heldBtn = false; setPanel('start', false); } });
 }, 0);
+// Throttle by mouse (owner): grab the throttle handle, lever or cable on the engine. A click bumps the throttle 1 % (shift-click down 1 %). A drag moves it with gain,
+// half the screen width (or height) of travel is the full 0 to 100 %: right or up opens it, left or down closes it. Same target the [ ] keys move, so it works in demo mode.
+setTimeout(() => {
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), edEl = document.getElementById('ed'); let g = null;
+  const thrParts = ['Throttle handle', 'Throttle lever', 'Throttle cable'].map((n) => parts[n]);
+  addEventListener('pointerdown', (e) => {
+    if (e.target !== renderer.domElement || (edEl && getComputedStyle(edEl).display !== 'none')) return;
+    ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+    const hit = ray.intersectObjects(thrParts, true)[0]; if (!hit) return;
+    e.stopPropagation(); e.preventDefault(); g = { x: e.clientX, y: e.clientY, t0: ctl.thrTarget, moved: false, shift: e.shiftKey }; ctl.msg = '';
+    document.body.style.cursor = 'grabbing';
+  }, true);
+  addEventListener('pointermove', (e) => {
+    if (!g) { if (e.target === renderer.domElement && !(edEl && getComputedStyle(edEl).display !== 'none')) { ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); document.body.style.cursor = ray.intersectObjects(thrParts, true).length ? 'grab' : ''; } return; }
+    const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.moved && Math.hypot(dx, dy) < 4) return; g.moved = true;
+    ctl.thrTarget = Math.max(0, Math.min(100, g.t0 + 200 * (dx / innerWidth - dy / innerHeight)));
+  }, true);
+  addEventListener('pointerup', () => { if (!g) return; if (!g.moved) ctl.thrTarget = Math.max(0, Math.min(100, g.t0 + (g.shift ? -1 : 1))); g = null; document.body.style.cursor = ''; }, true);
+  addEventListener('pointercancel', () => { g = null; document.body.style.cursor = ''; }, true);
+}, 0);
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
