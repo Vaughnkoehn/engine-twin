@@ -764,6 +764,7 @@ addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 's') heldS.s = fa
 const hudEl = document.getElementById('hud'), hudWrap = document.getElementById('hudwrap'), hudTab = document.getElementById('hudtab');
 function toggleHud() { ctl.hud = !ctl.hud; hudWrap.classList.toggle('open', ctl.hud); hudAt = 0; }
 hudTab.addEventListener('click', toggleHud);
+const SHAKE = 0;   // engine vibration scale: 0 = off (owner, Dec 27), 1 = the old 0.3 to 1.4 mm shake
 let acc = 0, ang = 0, shakeT = 0, lastFires = 0, puffAcc = 0, hudAt = 0;
 const solenoidRest = plunger.position.z, ZERO = new THREE.Vector3(), IDLE_DEG = -40, FULL_DEG = 20;
 // throttle lever (owner): leaned all the way NORTH = gas off (idle). Pulling the knob out (shortening the cable) swings the lever south = more speed.
@@ -810,7 +811,7 @@ function tick(dt, now) {
   for (const [g, v] of gv) { g.v = lerpv(g.v, Math.max(g.lo, Math.min(g.hi, v)), Math.min(1, dt * 8)); g.pivot.rotation.z = 2.36 - (g.v - g.lo) / (g.hi - g.lo) * 4.72; }
   // shake: small, tied to speed and firing
   shakeT += rpm * Math.PI / 30 * dt;
-  const running = s.fires !== lastFires || rpm > 400, amp = rpm < 5 ? 0 : (0.0003 + 0.0011 * Math.min(1, rpm / 1800)) * (rpm > 300 ? 1 : 0.5);
+  const running = s.fires !== lastFires || rpm > 400, amp = rpm < 5 ? 0 : SHAKE * (0.0003 + 0.0011 * Math.min(1, rpm / 1800)) * (rpm > 300 ? 1 : 0.5);
   body.position.set(amp * Math.sin(shakeT * 3 + 1), amp * 0.7 * Math.sin(shakeT * 6), amp * 0.5 * Math.sin(shakeT * 3)); body.rotation.z = amp * 0.8 * Math.sin(shakeT * 3 + 2);
   // exhaust puffs: about one per 7 firings
   audioUpdate(s, dt);
