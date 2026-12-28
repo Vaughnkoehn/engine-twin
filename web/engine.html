@@ -822,6 +822,22 @@ if (shot) {
   renderer.domElement.style.touchAction = 'none';                              // the browser must not take the pinch for page zoom
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };   // one finger orbits, two fingers pan and pinch to zoom
   controls.enablePan = true; controls.enableZoom = true; controls.screenSpacePanning = true; controls.zoomSpeed = 1.2;
+  // Trackpad (owner): two-finger scroll PANS, pinch ZOOMS. A pinch arrives as a wheel event with ctrlKey set (Chrome, Edge, Firefox) or as gesture events (Safari).
+  // A real mouse wheel (line mode, or whole steps of 50 or more with no sideways part) still zooms. This runs before OrbitControls sees the wheel.
+  const dollyBy = (f) => { const d = persp.position.clone().sub(controls.target); d.multiplyScalar(f); const L = Math.min(40, Math.max(0.3, d.length())); d.setLength(L); persp.position.copy(controls.target).add(d); };
+  const panBy = (dx, dy) => { const d = persp.position.distanceTo(controls.target), k = 2 * d * Math.tan(persp.fov * Math.PI / 360) / renderer.domElement.clientHeight, v = new THREE.Vector3();
+    v.setFromMatrixColumn(persp.matrix, 0).multiplyScalar(-dx * k); const u = new THREE.Vector3().setFromMatrixColumn(persp.matrix, 1).multiplyScalar(dy * k); v.add(u); persp.position.add(v); controls.target.add(v); };
+  window.addEventListener('wheel', (e) => {
+    if (e.target !== renderer.domElement) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    const mouse = e.deltaMode !== 0 || (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
+    if (e.ctrlKey) dollyBy(Math.exp(e.deltaY * 0.012)); else if (mouse) dollyBy(Math.exp(Math.sign(e.deltaY) * 0.12)); else panBy(-e.deltaX, -e.deltaY);
+    controls.update();
+  }, { capture: true, passive: false });
+  let gs = 1; const cv = renderer.domElement;
+  cv.addEventListener('gesturestart', (e) => { e.preventDefault(); gs = 1; });
+  cv.addEventListener('gesturechange', (e) => { e.preventDefault(); dollyBy(gs / e.scale); gs = e.scale; controls.update(); });
+  cv.addEventListener('gestureend', (e) => e.preventDefault());
   const go = (n) => { const [p, t] = views[n]; persp.position.set(...p); controls.target.set(...t); controls.update(); };
   go('iso');
   document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => go(b.dataset.v)));
