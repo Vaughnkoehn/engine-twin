@@ -348,6 +348,24 @@ const gAmm = dial('AMMETER', 0.053, -60, 60, 'amps', [[-60, '-60'], [0, '0'], [6
 const gOil = dial('OIL PRESS', 0.125, 0, 80, 'psi', [[0, '0'], [40, '40'], [80, '80']]);
 const gWat = dial('WATER TEMP', 0.196, 100, 250, 'F', [[100, '100'], [175, '175'], [250, '250']]);
 const gVac = dial('VACUUM', 0.268, 0, 30, 'inHg', [[0, '0'], [15, '15'], [30, '30']]);
+// PANEL CONTROLS (owner's photo, Dec 27; this is all the control the real engine has). Positions measured from the photo against the gauge spacing (2657 px/m), right of the vacuum gauge:
+// KILL KNOB (blue, grounds the G lead of the CD200), OVERRIDE TOGGLE (red, bypasses the Murphy gauge switches on the G lead), START PUSHBUTTON (green, starter solenoid).
+const panelHit = [], pnl = {};
+{ const PX = -0.313, chromeM = M(0xc8ccd0, 0.25, 0.9), dk = M(0x2b2e30, 0.6, 0.4);
+  // kill knob: chrome bezel ring and a pull knob that slides out when pulled
+  const ky = 0.756, kz = 0.337; cx(engine, 0.024, 0.008, chromeM, PX - 0.004, ky, kz); cx(engine, 0.017, 0.012, dk, PX - 0.003, ky, kz);
+  const kn = new THREE.Group(); kn.position.set(PX - 0.01, ky, kz); engine.add(kn);
+  cx(kn, 0.006, 0.05, chromeM, 0.015, 0, 0); const cap = cx(kn, 0.017, 0.022, chromeM, -0.012, 0, 0); cap.userData.ctrl = 'kill'; panelHit.push(cap);
+  const capRing = cx(kn, 0.019, 0.004, M(0xb3261e, 0.5, 0.3), -0.024, 0, 0); capRing.userData.ctrl = 'kill'; panelHit.push(capRing); pnl.kill = kn;
+  // override toggle: hex nut and a chrome lever, up = override ON
+  const oy = 0.706, oz = 0.403; cx(engine, 0.016, 0.008, chromeM, PX - 0.004, oy, oz); cx(engine, 0.009, 0.014, chromeM, PX - 0.011, oy, oz);
+  const tg = new THREE.Group(); tg.position.set(PX - 0.016, oy, oz); engine.add(tg); const lev = add(tg, cyl(0.0045, 0.036, 12), chromeM, 0, 0.018, 0); const tip = add(tg, new THREE.SphereGeometry(0.0075, 12, 8), chromeM, 0, 0.036, 0);
+  const hitT = add(tg, box(0.03, 0.06, 0.04), M(0xffffff), 0, 0.012, 0); hitT.visible = false; hitT.userData.ctrl = 'override'; lev.userData.ctrl = 'override'; tip.userData.ctrl = 'override'; panelHit.push(hitT, lev, tip); pnl.tog = tg;
+  // start pushbutton: chrome bezel ring and a green cap that presses in
+  const sy = 0.732, sz = 0.439; cx(engine, 0.026, 0.008, chromeM, PX - 0.004, sy, sz); cx(engine, 0.0195, 0.01, dk, PX - 0.0035, sy, sz);
+  const pb = new THREE.Group(); pb.position.set(PX - 0.009, sy, sz); engine.add(pb); const pcap = cx(pb, 0.0165, 0.014, M(0x2f8f4a, 0.45, 0.25), -0.004, 0, 0); pcap.userData.ctrl = 'start'; panelHit.push(pcap); pnl.start = pb;
+}
+function updatePanel(s) { pnl.kill.position.x = -0.313 - 0.01 - (s.kill ? 0.03 : 0); pnl.tog.rotation.z = s.override ? -0.35 : Math.PI + 0.35; pnl.start.position.x = -0.313 - 0.009 + ((s.pstart || heldS.s) ? 0.007 : 0); }
 add(engine, box(0.07, 0.15, 0.235), mat.grey, -0.345, 0.595, 0.26);                  // Altronic CD200
 { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
   g.fillStyle = '#d9d3b4'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#222'; g.font = 'bold 34px sans-serif'; g.fillText('ALTRONIC', 22, 55);
@@ -652,15 +670,28 @@ function puff() { const p = puffs.find((q) => q.age >= q.life); if (!p) return; 
 const LINK = Q.get('link');                                                        // follow the real sim instead of the built-in model
 const HAVE = typeof EngineSim !== 'undefined';
 let model = (!LINK && HAVE) ? new EngineSim.EngineModel({ cold: true }) : null, live = null, linkOk = false, linkAt = 0;
-const ctl = { ign: false, fuel: false, crank: false, auto: null, thrTarget: 0, faults: new Set(), hud: false, xray: false, msg: '' };
+const ctl = { kill: false, override: false, pstart: false, autoOvr: false, ign: false, fuel: false, crank: false, auto: null, thrTarget: 0, faults: new Set(), hud: false, xray: false, msg: '' };
 const FKEYS = { 1: 'lowoil', 2: 'overheat', 3: 'nowater', 4: 'foulhx', 5: 'weakbattery', 6: 'nostart', 7: 'overspeed', 8: 'nofuel', 9: 'misfire', 0: 'stall' };
 const heldS = { s: false };
+function setPanel(k, v) { ctl[k === 'start' ? 'pstart' : k] = v; if (LINK) fetch(LINK + '/panel?' + k + '=' + (v ? 1 : 0)).catch(() => {}); }
+setTimeout(() => {                                                       // click the real switches on the panel: knob and toggle flip, the pushbutton works while held
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let heldBtn = false;
+  addEventListener('pointerdown', (e) => {
+    if (e.target !== renderer.domElement) return;
+    ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+    const hit = ray.intersectObjects(panelHit, false)[0]; if (!hit) return;
+    e.stopPropagation(); e.preventDefault(); const c = hit.object.userData.ctrl; ctl.msg = '';
+    if (c === 'kill') setPanel('kill', !ctl.kill); else if (c === 'override') setPanel('override', !ctl.override); else if (c === 'start') { heldBtn = true; setPanel('start', true); }
+  }, true);
+  addEventListener('pointerup', () => { if (heldBtn) { heldBtn = false; setPanel('start', false); } });
+}, 0);
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 's') { if (!heldS.s) { heldS.s = true; ctl.msg = ''; } }
-  else if (k === 'r') { ctl.ign = true; ctl.fuel = true; ctl.auto = { t: 0 }; ctl.msg = (!LINK && ctl.thrTarget < 1) ? 'Throttle is at 0 %, the plate is shut and it will not fire. Press ] to open the throttle first.' : ''; }
-  else if (k === 't') { ctl.ign = false; ctl.fuel = false; ctl.auto = null; ctl.thrTarget = 0; }
+  else if (k === 'r') { ctl.ign = true; ctl.fuel = true; ctl.auto = { t: 0 }; ctl.autoOvr = true; ctl.msg = (!LINK && ctl.thrTarget < 1) ? 'Throttle is at 0 %, the plate is shut and it will not fire. Press ] to open the throttle first.' : ''; }
+  else if (k === 't') { ctl.ign = false; ctl.fuel = false; ctl.auto = null; ctl.autoOvr = false; ctl.thrTarget = 0; }
+  else if (k === 'k') setPanel('kill', !ctl.kill); else if (k === 'o') setPanel('override', !ctl.override);
   else if (k === 'i') ctl.ign = !ctl.ign; else if (k === 'g') ctl.fuel = !ctl.fuel;
   else if (e.code === 'BracketRight' || e.code === 'BracketLeft') { const st = e.shiftKey ? 10 : 1; ctl.thrTarget = Math.max(0, Math.min(100, ctl.thrTarget + (e.code === 'BracketRight' ? st : -st))); e.preventDefault(); }   // ] = 1 %, shift + ] = 10 %
   else if (k === 'x') { ctl.xray = !ctl.xray; xrayMats.forEach((m, i) => { m.transparent = ctl.xray; m.opacity = ctl.xray ? (i < 2 ? 0.16 : 0.2) : 1; m.depthWrite = !ctl.xray; m.needsUpdate = true; }); waterG.visible = ctl.xray; }
@@ -687,9 +718,10 @@ function setThrottle(thr) {
 setThrottle(0);
 function stepModel() {
   const m = model, DT = 0.02; let starter = heldS.s;
-  if (ctl.auto) { ctl.auto.t += DT; if (ctl.auto.t > 0.4) starter = true; if (m.rpm > 450) ctl.auto = null; else if (ctl.auto.t > 8.4) { ctl.auto = null; starter = false; ctl.msg = 'Start failed: no catch in 8 s (starter released)'; } }
+  if (ctl.auto) { ctl.auto.t += DT; if (ctl.auto.t > 0.4) starter = true; if (m.rpm > 450) ctl.auto = null; else if (ctl.auto.t > 8.4) { ctl.auto = null; ctl.autoOvr = false; starter = false; ctl.msg = 'Start failed: no catch in 8 s (starter released)'; } }
+  if (ctl.autoOvr && m.rpm > 450 && m.oil > 12) ctl.autoOvr = false;                      // auto start holds the override like an operator until the oil pressure is up
   m.thr = ctl.thrTarget;                                                                    // manual throttle cable: the lever follows the key at once (owner: instant), only the rpm lags
-  m.step(DT, { starter, ign: ctl.ign, fuel: ctl.fuel, thr_open: false, thr_close: false, faults: ctl.faults });
+  m.step(DT, { starter, ign: ctl.ign, fuel: ctl.fuel, thr_open: false, thr_close: false, faults: ctl.faults, kill: ctl.kill, override: ctl.override || ctl.autoOvr, pstart: ctl.pstart });
 }
 function pollLink(now) {
   if (!LINK || now - linkAt < 100) return; linkAt = now;
@@ -724,19 +756,20 @@ function tick(dt, now) {
   for (const p of puffs) { if (p.age >= p.life) { p.m.visible = false; continue; } p.age += dt; const t = p.age / p.life; p.m.position.addScaledVector(p.v, dt); p.v.y += 0.25 * dt; p.m.scale.setScalar(0.03 + 0.11 * t); p.m.material.opacity = 0.32 * (1 - t); }
   if (ctl.xray) { const f = Math.min(1.3, rpm / 1800), hue = 0.45 - 0.45 * Math.max(0, Math.min(1, (s.cool_f - 100) / 120));
     for (const fl of flows) { fl.tex.offset.x -= (fl.kind === 'well' ? 1.6 * (s.pump === undefined ? 1 : s.pump) * Math.min(1.3, rpm / 1800) : 1.1 * f) / 0.4 * dt; if (fl.kind === 'cool') fl.mat.color.setHSL(hue, 0.65, 0.55); } }
+  updatePanel(s);
   hudTab.classList.toggle('alert', ctl.faults.size > 0 || !!ctl.msg);
   if (now - hudAt > 120 && ctl.hud) { hudAt = now; hud(s); }
 }
 const MET = [['rpm', 'Engine speed', 'rpm', 0, 2000], ['oil', 'Oil pressure', 'psi', 0, 80], ['wat', 'Water temp', '°F', 100, 250], ['vac', 'Gas vacuum', 'inHg', 0, 30], ['amm', 'Ammeter', 'A', -60, 60], ['bat', 'Battery', 'V', 8, 15], ['thr', 'Throttle', '%', 0, 100]];
-const KEYS = [['R', 'Auto start'], ['T', 'Stop'], ['S', 'Hold to crank'], ['I', 'Ignition on / off'], ['G', 'Gas valve open / closed'], [']  [', 'Throttle 1 %, with Shift 10 %'], ['X', 'X-ray: flywheel, starter, water'], ['M', 'Sound on / off'], ['D', 'Close this panel']];
+const KEYS = [['R', 'Auto start'], ['T', 'Stop'], ['S', 'Start pushbutton (hold)'], ['K', 'Kill knob pull / push'], ['O', 'Override toggle'], ['I', 'Ignition on / off'], ['G', 'Gas valve open / closed'], [']  [', 'Throttle 1 %, with Shift 10 %'], ['X', 'X-ray: flywheel, starter, water'], ['M', 'Sound on / off'], ['D', 'Close this panel']];
 const FK = [['1', 'Low oil'], ['2', 'Overheat'], ['3', 'No water'], ['4', 'Fouled exchanger'], ['5', 'Weak battery'], ['6', 'Dead starter'], ['7', 'Overspeed'], ['8', 'No gas'], ['9', 'Misfire'], ['0', 'No spark'], ['C', 'Clear all faults']];
 hudEl.innerHTML = '<div class="ph"><h2>Engine</h2><span class="pill" id="pill">STOPPED</span></div><div class="sub" id="src"></div><div class="grid">'
   + MET.map(([k, l, u]) => `<div class="m" id="m_${k}"><div class="ml">${l}</div><div class="mv"><b id="v_${k}">0</b><span>${u}</span></div><div class="bar"><i id="b_${k}" style="width:0"></i></div></div>`).join('')
-  + '</div><div class="h3">Status</div><div class="chips"><span class="chip" id="c_ign">Ignition</span><span class="chip" id="c_gas">Gas</span><span class="chip" id="c_str">Starter</span><span class="chip" id="c_pump">Well pump</span></div>'
+  + '</div><div class="h3">Status</div><div class="chips"><span class="chip" id="c_ign">Ignition</span><span class="chip" id="c_gas">Gas</span><span class="chip" id="c_str">Starter</span><span class="chip" id="c_pump">Well pump</span></div><div class="h3">Panel</div><div class="chips"><span class="chip" id="c_g">G lead</span><span class="chip" id="c_ovr">Override</span><span class="chip" id="c_kill">Kill knob</span></div>'
   + '<div class="h3">Faults</div><div class="chips" id="flt"></div><div id="msg"></div>'
   + '<div class="h3">Keys</div><div class="keys">' + KEYS.map(([k, t]) => `<span><kbd>${k}</kbd></span><span>${t}</span>`).join('') + '</div>'
   + '<div class="h3">Fault keys</div><div class="keys">' + FK.map(([k, t]) => `<span><kbd>${k}</kbd></span><span>${t}</span>`).join('') + '</div>'
-  + '<div class="tip">Faults and keys work on the built-in model. When linked to the real sim, the ladder runs the starter, gas and ignition.</div>';
+  + '<div class="tip">Click the knob, toggle and green button on the panel too. Faults and keys work on the built-in model. When linked to the real sim, the ladder runs the starter, gas and ignition.</div>';
 const $ = (id) => document.getElementById(id);
 function hud(s) {
   const run = s.rpm > 400, st = s.contacts ? 'CRANKING' : (run ? 'RUNNING' : (s.rpm > 5 ? 'TURNING' : 'STOPPED'));
@@ -758,6 +791,8 @@ function hud(s) {
   const chip = (id, txt, cls) => { const e = $(id); e.textContent = txt; e.className = 'chip ' + cls; };
   chip('c_ign', s.ign_ok ? 'Ignition firing' : (ctl.ign && !LINK ? 'Ignition on' : 'Ignition off'), s.ign_ok ? 'good' : (ctl.ign && !LINK ? 'on' : ''));
   chip('c_gas', s.fuel_ok ? 'Gas open' : 'Gas closed', s.fuel_ok ? 'on' : '');
+  chip('c_g', s.g_lead ? 'G lead grounded: ' + (s.kill ? 'kill knob' : (s.oil_psi < 10 ? 'Murphy low oil' : 'Murphy high water temp')) : 'G lead free', s.g_lead ? 'fault' : 'good');
+  chip('c_ovr', s.override ? 'Override ON (Murphy bypassed)' : 'Override off', s.override ? 'on' : ''); chip('c_kill', s.kill ? 'Kill knob pulled' : 'Kill knob in', s.kill ? 'fault' : '');
   chip('c_pump', s.pump > 0.5 ? 'Well pump delivering' : 'Well pump not lifting', s.pump > 0.5 ? 'good' : '');
   chip('c_str', s.contacts ? 'Starter engaged' : (s.meshed ? 'Pinion in mesh' : 'Starter idle'), s.contacts ? 'on' : '');
   const f = [...ctl.faults]; $('flt').innerHTML = f.length ? f.map((x) => `<span class="chip fault">${x}</span>`).join('') : '<span class="chip">None</span>';

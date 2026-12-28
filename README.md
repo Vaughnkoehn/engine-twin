@@ -50,3 +50,12 @@ Built from the owner's photos and video. Engine faces north on a steel stand abo
 - The `modbus` library's ESP32 side is a placeholder (`expr: 0`). A real Modbus RTU over RS-485 version for the board still has to be written.
 - Not in the twin: trends, MQTT, OTA, Wi-Fi setup (the host answers these with a clear "not supported").
 - Physics numbers are plausible guesses. Tune them against real engine logs from the pi-farm.
+
+## Panel controls (kill knob, override toggle, start pushbutton)
+The real engine panel has only three controls, modeled in `engine_model` and the engine page:
+- **Kill knob** grounds the G lead of the CD200 (no spark). Always wins.
+- **Murphy gauges** also ground the G lead: low oil (below 10 psi) and high water temp (above 210 F). Estimates, set in `CFG` (`trip_oil_psi`, `trip_water_f`).
+- **Override toggle** bypasses the Murphy switches only (needed to crank, oil pressure is low until it runs).
+- **Start pushbutton** energizes the starter solenoid, in parallel with the ladder's starter output (pin 27).
+
+Sim: `GET http://127.0.0.1:5021/panel?kill=1&override=0&start=1` (any subset, 0 or 1; also returned as `panel` by `/fault`). Ladder input pins: 35 G lead grounded, 36 start pushbutton, 37 kill knob pulled, 38 override on. State register bits 16 (G lead), 32 (kill), 64 (override), 128 (start pushbutton). Page keys: K kill, O override, S hold for the pushbutton (or click the 3D switches).

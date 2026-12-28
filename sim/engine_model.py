@@ -28,7 +28,7 @@ CFG = {
     "phi_run": 1.00, "eta_comb": 0.93, "wiebe_a": 5.0, "wiebe_m": 2.0, "burn_deg": 60.0, "delay_deg": 8.0,
     "k_leak": 0.5, "p_atm": 1.0e5, "p_exh": 1.08e5, "p_crankcase": 1.0e5, "cyc_noise": 0.03,
     # --- ignition and carburetor ---
-    "adv_run": 24.0, "adv_crank": 6.0, "ign_min_v": 8.0, "ign_min_rpm": 40.0,
+    "adv_run": 24.0, "adv_crank": 6.0, "ign_min_v": 8.0, "ign_min_rpm": 40.0, "trip_oil_psi": 10.0, "trip_water_f": 210.0,
     "carb_full_rpm": 220.0, "gas_min_rpm": 60.0, "phi_lean_limit": 0.55, "eta_vol": 0.85, "fuel_lag_s": 0.8, "fuel_off_s": 0.15,
     # --- rotating system ---
     "j_engine": 5.0, "j_driveline": 2.5, "fmep0": 1.6e5, "fmep_k": 0.5e5, "fric_cold_per_f": 0.012,
@@ -52,7 +52,7 @@ SRC = {
     "carb_full_rpm": "estimate", "gas_min_rpm": "estimate", "eta_vol": "estimate", "fuel_lag_s": "estimate", "j_driveline": "estimate", "phi_lean_limit": "published", "j_engine": "estimate", "fmep0": "estimate",
     "pump_kw_rated": "estimate", "gear_ratio": "estimate", "idle_rpm": "owner", "rated_rpm": "owner", "droop": "estimate",
     "v_oc": "owner", "r_batt": "estimate", "r_motor": "estimate", "k_e": "estimate", "ring_teeth": "estimate",
-    "pinion_teeth": "estimate", "oil_psi_per_rpm": "published", "oil_base_psi": "published",
+    "pinion_teeth": "estimate", "oil_psi_per_rpm": "published", "oil_base_psi": "published", "trip_oil_psi": "estimate", "trip_water_f": "estimate",
 }
 
 DEG = math.pi / 180.0
@@ -101,6 +101,7 @@ class EngineModel:
         self.i_start = 0.0; self.v_batt = c["v_oc"]; self.t_start = 0.0
         self.meshed = False; self.contacts = False
         self.t_gas = 0.0; self.t_fric = 0.0; self.t_load = 0.0
+        self.g_lead = False; self.g_gauge = False; self.kill = False; self.override = False; self.pstart = False
         self.ign_ok = False; self.fuel_ok = False; self.phi = 0.0; self.fuel_avail = 0.0
         self.deficit = 0.0; self.i_batt = 0.0; self.ign_on = False        # amp-seconds taken out of the battery; net battery current for the ammeter
         self.starter_abuse = 0.0                                       # seconds the starter was held with the engine above 500 rpm
@@ -134,6 +135,11 @@ class EngineModel:
     def step(self, dt, inp):
         """inp: starter(bool), ign(bool), fuel(bool), thr_open(bool), thr_close(bool), faults(set)."""
         c = self.c; faults = inp.get("faults", set()); self.ign_on = bool(inp.get("ign"))
+        # panel controls (owner, Dec 27): kill knob and the Murphy gauge switches (low oil, high water temp) both ground the G lead of the CD200, which stops the spark.
+        # The override toggle bypasses the Murphy switches only (needed to crank, oil pressure is low until it runs); the kill knob always wins. Start pushbutton energizes the starter solenoid.
+        self.kill = bool(inp.get("kill")); self.override = bool(inp.get("override")); self.pstart = bool(inp.get("pstart"))
+        self.g_gauge = (self.oil < c["trip_oil_psi"] or self.cool > c["trip_water_f"]) and not self.override
+        self.g_lead = self.kill or self.g_gauge
         if inp.get("thr_open") and not inp.get("thr_close"): self.thr = min(100.0, self.thr + self.stroke_pct_per_s * dt)
         if inp.get("thr_close") and not inp.get("thr_open"): self.thr = max(0.0, self.thr - self.stroke_pct_per_s * dt)
         # battery state this step
@@ -155,7 +161,7 @@ class EngineModel:
         rpm_now = w * 60.0 / TWO_PI
         self.rpm_f += (rpm_now - self.rpm_f) * min(1.0, h / c["rpm_filter_tau"])
         # --- starter: solenoid, pinion, contacts, series motor with back-EMF, overrunning clutch ---
-        energized = bool(inp.get("starter")) and self.v_batt > c["sol_dropout_v"]
+        energized = (bool(inp.get("starter")) or self.pstart) and self.v_batt > c["sol_dropout_v"]
         if energized: self.sol = min(1.0, self.sol + h / c["sol_pull_s"])
         else: self.sol = max(0.0, self.sol - h / c["sol_release_s"])
         self.meshed = self.sol >= 0.7
@@ -182,7 +188,7 @@ class EngineModel:
         self.plate += (plate_t - self.plate) * min(1.0, h / c["gov_tau"])
         self.map_p = c["p_atm"] * (c["map_min"] + (1.0 - c["map_min"]) * self.plate ** c["map_exp"])
         # --- ignition and mixture ---
-        self.ign_ok = bool(inp.get("ign")) and self.v_batt >= c["ign_min_v"] and rpm_now >= c["ign_min_rpm"] and "stall" not in faults
+        self.ign_ok = bool(inp.get("ign")) and not self.g_lead and self.v_batt >= c["ign_min_v"] and rpm_now >= c["ign_min_rpm"] and "stall" not in faults
         self.fuel_ok = bool(inp.get("fuel")) and "nofuel" not in faults
         tau_f = c["fuel_lag_s"] if self.fuel_ok else c["fuel_off_s"]
         self.fuel_avail += ((1.0 if self.fuel_ok else 0.0) - self.fuel_avail) * min(1.0, h / tau_f)    # gas line fills the carburetor, then drains
@@ -274,5 +280,5 @@ class EngineModel:
     def snapshot(self):
         return {"rpm": self.rpm, "theta_deg": self.theta / DEG, "plate": self.plate, "map_kpa": self.map_p / 1000.0,
                 "oil_psi": self.oil, "cool_f": self.cool, "v_batt": self.v_batt, "i_start": self.i_start,
-                "sol": self.sol, "i_batt": self.i_batt, "i_amm": (self.i_batt + self.i_start) if self.i_start > 1.0 else self.i_batt, "vac_inhg": (self.c["p_atm"] - self.map_p) / 3386.39, "meshed": self.meshed, "contacts": self.contacts, "ign_ok": self.ign_ok,
+                "sol": self.sol, "kill": self.kill, "override": self.override, "pstart": self.pstart, "g_lead": self.g_lead, "g_gauge": self.g_gauge, "i_batt": self.i_batt, "i_amm": (self.i_batt + self.i_start) if self.i_start > 1.0 else self.i_batt, "vac_inhg": (self.c["p_atm"] - self.map_p) / 3386.39, "meshed": self.meshed, "contacts": self.contacts, "ign_ok": self.ign_ok,
                 "fuel_ok": self.fuel_ok, "thr": self.thr, "pump": self.pump, "fires": sum(self.fire_count), "starter_abuse": self.starter_abuse, "t_gas": self.t_gas, "t_start": self.t_start}

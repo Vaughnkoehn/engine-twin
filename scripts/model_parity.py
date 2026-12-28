@@ -9,11 +9,13 @@ from engine_model import EngineModel
 # (seconds, inputs): cold crank with a short fuel-lag, run at idle, raise throttle, apply faults, stop
 SCRIPT = [
     (0.3, dict(ign=True, fuel=True)),
-    (3.5, dict(starter=True, ign=True, fuel=True)),
-    (4.0, dict(ign=True, fuel=True)),
+    (3.5, dict(starter=True, ign=True, fuel=True, override=True)),
+    (4.0, dict(ign=True, fuel=True, override=True)),
     (0.0, dict(thr_set=100.0)),
     (8.0, dict(ign=True, fuel=True)),
     (3.0, dict(ign=True, fuel=True, faults=["lowoil", "misfire"])),
+    (2.0, dict(ign=True, fuel=True, kill=True)),
+    (3.0, dict(ign=True, fuel=True, override=True, pstart=True)),
     (3.0, dict()),
 ]
 DT = 0.02

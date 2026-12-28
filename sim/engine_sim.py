@@ -20,10 +20,13 @@ STATE_STARTER, STATE_IGN, STATE_FUEL, STATE_RUN = 1, 2, 4, 8
 PIN_OPEN, PIN_CLOSE = 25, 26          # outputs from the ladder: throttle actuator open / close
 PIN_START, PIN_FUEL, PIN_IGN = 27, 28, 29   # outputs from the ladder: starter relay, gas valve, CD200 ignition power
 PIN_RUNNING, PIN_HITEMP, PIN_LOWOIL = 32, 33, 34   # inputs to the ladder
+PIN_GLEAD, PIN_PSTART, PIN_KILL, PIN_OVR = 35, 36, 37, 38   # inputs to the ladder: CD200 G lead grounded, start pushbutton, kill knob pulled, G lead override on
+STATE_GLEAD, STATE_KILL, STATE_OVR, STATE_PSTART = 16, 32, 64, 128   # more bits in the state register
 
 regs = [0] * 128
 lock = threading.Lock()
 faults = set()
+panel = {"kill": False, "override": False, "start": False}   # panel controls on the real engine: kill knob (G lead), override toggle (bypasses the Murphy gauge switches), start pushbutton
 last = {}                              # latest model snapshot and inputs, served on /fault for the 3D page
 
 class Engine:
@@ -34,8 +37,9 @@ class Engine:
         if not cold: self.m.cool = 140.0
         self.auto = auto
         if auto:                                   # start already running, as the old sim did
+            self.m.thr = max(self.m.thr, 5.0)        # throttle at 0 shuts the plate (owner), so the already-running engine starts with the throttle just open
             for _ in range(int(6.0 / 0.02)):
-                self.m.step(0.02, {"starter": self.m.rpm < 450.0, "ign": True, "fuel": True, "faults": set()})
+                self.m.step(0.02, {"starter": self.m.rpm < 450.0, "ign": True, "fuel": True, "override": True, "faults": set()})
         self.inp = {}
     @property
     def rpm(self): return self.m.rpm
@@ -46,9 +50,11 @@ class Engine:
     @property
     def thr(self): return self.m.thr
     def step(self, dt, opening, closing, start=False, fuel=False, ign=False):
-        if self.auto:
-            start = self.m.rpm < 300.0 and "stall" not in faults; fuel = True; ign = True
-        self.inp = {"starter": start, "ign": ign, "fuel": fuel, "thr_open": opening, "thr_close": closing, "faults": set(faults)}
+        ovr = panel["override"]
+        if self.auto:                              # perfect start system: it holds the override while it cranks, and does not fight the kill knob
+            start = self.m.rpm < 300.0 and "stall" not in faults and not panel["kill"]; fuel = True; ign = True; ovr = True
+        self.inp = {"starter": start, "ign": ign, "fuel": fuel, "thr_open": opening, "thr_close": closing, "faults": set(faults),
+                    "kill": panel["kill"], "override": ovr, "pstart": panel["start"]}
         self.m.step(dt, self.inp)
 
 FAULT_BITS = {n: 1 << k for k, n in enumerate(FAULTS)}
@@ -63,7 +69,7 @@ def publish(e):
         regs[R_RUN] = 1 if e.rpm > 400 else 0
         regs[R_THR] = int(e.thr * 10)
         regs[R_AMPS] = int(round(snap["i_batt"] * 10)) & 0xFFFF
-        regs[R_STATE] = (STATE_STARTER if snap["contacts"] else 0) | (STATE_IGN if snap["ign_ok"] else 0) | (STATE_FUEL if snap["fuel_ok"] else 0) | (STATE_RUN if e.rpm > 400 else 0)
+        regs[R_STATE] = (STATE_STARTER if snap["contacts"] else 0) | (STATE_IGN if snap["ign_ok"] else 0) | (STATE_FUEL if snap["fuel_ok"] else 0) | (STATE_RUN if e.rpm > 400 else 0) | (STATE_GLEAD if snap["g_lead"] else 0) | (STATE_KILL if panel["kill"] else 0) | (STATE_OVR if snap["override"] else 0) | (STATE_PSTART if panel["start"] else 0)
         regs[R_VAC] = int(snap["vac_inhg"] * 10)
         regs[R_FAULTS] = sum(FAULT_BITS[n] for n in faults if n in FAULT_BITS)
         last.clear(); last.update(snap); last["inputs"] = {k: v for k, v in e.inp.items() if k != "faults"}
@@ -90,7 +96,8 @@ def physics_loop(host_url, hz=20, auto=True, cold=False):
             http(host_url + "/twin/pin", "%d %d\n%d %d\n%d %d\n" % (
                 PIN_RUNNING, 1 if e.rpm > 400 else 0,
                 PIN_HITEMP, 1 if e.cool > 210 else 0,
-                PIN_LOWOIL, 1 if (e.rpm > 400 and e.oil < 15) else 0))
+                PIN_LOWOIL, 1 if (e.rpm > 400 and e.oil < 15) else 0)
+                + "%d %d\n%d %d\n%d %d\n%d %d\n" % (PIN_GLEAD, 1 if e.m.g_lead else 0, PIN_PSTART, 1 if panel["start"] else 0, PIN_KILL, 1 if panel["kill"] else 0, PIN_OVR, 1 if e.m.override else 0))
             if link_ok is not True: print("host link up"); link_ok = True
         except Exception:
             if link_ok is not False: print("waiting for twin host at", host_url); link_ok = False
@@ -136,8 +143,11 @@ class Ctl(BaseHTTPRequestHandler):
             n = (q.get("name") or [""])[0]
             if n == "clear": faults.clear()
             elif n in FAULTS: faults.add(n)
+        if u.path == "/panel":                     # /panel?kill=1&override=0&start=1 (any subset), 0 or 1
+            for k in panel:
+                if k in q: panel[k] = (q[k][0] in ("1", "true", "on"))
         with lock: snap = {"regs": {"rpm": regs[R_RPM], "oil_x10": regs[R_OILP], "coolant_x10": regs[R_COOL], "throttle_x10": regs[R_THR]}, "model": dict(last)}
-        body = json.dumps({"faults": sorted(faults), **snap}).encode()
+        body = json.dumps({"faults": sorted(faults), "panel": dict(panel), **snap}).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json")
         for k, v in CORS.items(): self.send_header(k, v)
         self.end_headers(); self.wfile.write(body)

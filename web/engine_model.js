@@ -7,7 +7,7 @@
     n_cyl: 6, bore: 0.140, stroke: 0.152, rod: 0.3048, cr: 10.0, firing: [1, 5, 3, 6, 2, 4], ivc_abdc: 40.0, evo_bbdc: 50.0,
     gamma: 1.30, r_gas: 287.0, t_charge: 320.0, lhv: 47.0e6, afr_stoich: 17.2, phi_run: 1.00, eta_comb: 0.93, wiebe_a: 5.0, wiebe_m: 2.0,
     burn_deg: 60.0, delay_deg: 8.0, k_leak: 0.5, p_atm: 1.0e5, p_exh: 1.08e5, p_crankcase: 1.0e5, cyc_noise: 0.03,
-    adv_run: 24.0, adv_crank: 6.0, ign_min_v: 8.0, ign_min_rpm: 40.0, carb_full_rpm: 220.0, gas_min_rpm: 60.0, phi_lean_limit: 0.55,
+    adv_run: 24.0, adv_crank: 6.0, ign_min_v: 8.0, ign_min_rpm: 40.0, trip_oil_psi: 10.0, trip_water_f: 210.0, carb_full_rpm: 220.0, gas_min_rpm: 60.0, phi_lean_limit: 0.55,
     eta_vol: 0.85, fuel_lag_s: 0.8, fuel_off_s: 0.15,
     j_engine: 5.0, j_driveline: 2.5, fmep0: 1.6e5, fmep_k: 0.5e5, fric_cold_per_f: 0.012, pump_kw_rated: 85.0, pump_rpm_rated: 1800.0, gear_ratio: 1.0,
     idle_rpm: 700.0, rated_rpm: 1800.0, droop: 0.05, gov_tau: 0.20, rpm_filter_tau: 0.05, gov_td: 0.20, map_min: 0.18, map_exp: 0.7,
@@ -39,6 +39,7 @@
       this.theta = 0.0; this.omega = 0.0; this.rpm = 0.0; this.rpm_f = 0.0; this.plate = 0.0; this.pump = 0.0; this.map_p = c.p_atm;
       this.cool = cold ? 70.0 : 140.0; this.oil = 0.0; this.sol = 0.0; this.i_start = 0.0; this.v_batt = c.v_oc; this.t_start = 0.0;
       this.meshed = false; this.contacts = false; this.t_gas = 0.0; this.t_fric = 0.0; this.t_load = 0.0;
+      this.g_lead = false; this.g_gauge = false; this.kill = false; this.override = false; this.pstart = false;
       this.ign_ok = false; this.fuel_ok = false; this.phi = 0.0; this.fuel_avail = 0.0;
       this.deficit = 0.0; this.i_batt = 0.0; this.ign_on = false; this.starter_abuse = 0.0;
       this.fire_count = new Array(c.n_cyl).fill(0); this.misfire_count = 0; this.fired = [];
@@ -56,6 +57,9 @@
     /* inp: { starter, ign, fuel, thr_open, thr_close, faults:Set } */
     step(dt, inp) {
       const c = this.c, faults = inp.faults || new Set(); this.ign_on = !!inp.ign;
+      this.kill = !!inp.kill; this.override = !!inp.override; this.pstart = !!inp.pstart;
+      this.g_gauge = (this.oil < c.trip_oil_psi || this.cool > c.trip_water_f) && !this.override;
+      this.g_lead = this.kill || this.g_gauge;
       if (inp.thr_open && !inp.thr_close) this.thr = Math.min(100.0, this.thr + this.stroke_pct_per_s * dt);
       if (inp.thr_close && !inp.thr_open) this.thr = Math.max(0.0, this.thr - this.stroke_pct_per_s * dt);
       const weak = faults.has('weakbattery');
@@ -75,7 +79,7 @@
     _substep(h, inp, faults, v_oc, r_b) {
       const c = this.c, w = this.omega, rpm_now = w * 60.0 / TWO_PI;
       this.rpm_f += (rpm_now - this.rpm_f) * Math.min(1.0, h / c.rpm_filter_tau);
-      const energized = !!inp.starter && this.v_batt > c.sol_dropout_v;
+      const energized = (!!inp.starter || this.pstart) && this.v_batt > c.sol_dropout_v;
       if (energized) this.sol = Math.min(1.0, this.sol + h / c.sol_pull_s); else this.sol = Math.max(0.0, this.sol - h / c.sol_release_s);
       this.meshed = this.sol >= 0.7;
       this.contacts = energized && this.sol >= 0.85 && !faults.has('nostart');
@@ -96,7 +100,7 @@
       if (this.thr < 0.5 && !faults.has('overspeed')) plate_t = 0.0;
       this.plate += (plate_t - this.plate) * Math.min(1.0, h / c.gov_tau);
       this.map_p = c.p_atm * (c.map_min + (1.0 - c.map_min) * Math.pow(this.plate, c.map_exp));
-      this.ign_ok = !!inp.ign && this.v_batt >= c.ign_min_v && rpm_now >= c.ign_min_rpm && !faults.has('stall');
+      this.ign_ok = !!inp.ign && !this.g_lead && this.v_batt >= c.ign_min_v && rpm_now >= c.ign_min_rpm && !faults.has('stall');
       this.fuel_ok = !!inp.fuel && !faults.has('nofuel');
       const tau_f = this.fuel_ok ? c.fuel_lag_s : c.fuel_off_s;
       this.fuel_avail += ((this.fuel_ok ? 1.0 : 0.0) - this.fuel_avail) * Math.min(1.0, h / tau_f);
@@ -171,7 +175,7 @@
     snapshot() {
       return { rpm: this.rpm, theta_deg: this.theta / DEG, plate: this.plate, map_kpa: this.map_p / 1000.0, oil_psi: this.oil, cool_f: this.cool,
         v_batt: this.v_batt, i_start: this.i_start, sol: this.sol, i_batt: this.i_batt, i_amm: this.i_start > 1.0 ? this.i_batt + this.i_start : this.i_batt, vac_inhg: (this.c.p_atm - this.map_p) / 3386.39,
-        meshed: this.meshed, contacts: this.contacts, ign_ok: this.ign_ok, fuel_ok: this.fuel_ok, thr: this.thr, pump: this.pump,
+        kill: this.kill, override: this.override, pstart: this.pstart, g_lead: this.g_lead, g_gauge: this.g_gauge, meshed: this.meshed, contacts: this.contacts, ign_ok: this.ign_ok, fuel_ok: this.fuel_ok, thr: this.thr, pump: this.pump,
         fires: this.fire_count.reduce((a, b) => a + b, 0), starter_abuse: this.starter_abuse, t_gas: this.t_gas, t_start: this.t_start };
     }
   }
