@@ -609,13 +609,14 @@ function audioStart() {
   const master = aud.master = c.createGain(); master.gain.value = 0.6; master.connect(c.destination);
   const g = (v, dest) => { const n = c.createGain(); n.gain.value = v; n.connect(dest || master); return n; };
   const lp = (f, dest) => { const n = c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.Q.value = 0.7; n.connect(dest || master); return n; };
-  aud.fireF = lp(300); aud.fireG = g(0, aud.fireF); aud.fireF.disconnect(); aud.fireF.connect(master);
-  aud.o1 = mk('sawtooth', 35); aud.o1.connect(aud.fireG); aud.o2 = mk('square', 70); aud.g2 = g(0, aud.fireF); aud.o2.connect(aud.g2);
-  aud.o3 = mk('sawtooth', 17.5); aud.g3 = g(0, aud.fireF); aud.o3.connect(aud.g3);                       // half firing frequency: cylinder to cylinder unevenness
+  aud.fireF = lp(700); aud.fireF.disconnect(); aud.fireF.connect(master);
+  // RETUNED to the owner's engine video (Dec 27, steady 1670 rpm, spectrum by crank order): almost pure tone at the firing rate (3 x crank), the other crank orders (2, 2.5, 4, 5, 8) a
+  // fixed number of dB below it (that is the lope), and weak broadband noise falling about 3 dB per octave. Order, dB relative to the firing tone:
+  aud.ords = [[1, -38], [1.5, -39], [2, -21], [2.5, -27], [3, 0], [4, -25], [5, -26], [6, -40], [7, -43], [8, -35], [9, -39]].map(([k, db]) => { const o = mk('sine', 30 * k), gg = g(0, aud.fireF); o.connect(gg); return { k, a: Math.pow(10, db / 20), o, gg }; });
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   aud.nbuf = nb; aud.noise = () => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; n.start(); return n; };
-  const n1 = aud.noise(); aud.exF = c.createBiquadFilter(); aud.exF.type = 'bandpass'; aud.exF.frequency.value = 400; aud.exF.Q.value = 0.6; aud.exG = g(0); n1.connect(aud.exF); aud.exF.connect(aud.exG);   // exhaust roar
-  const n2 = aud.noise(); const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; aud.vtG = g(0); n2.connect(hp); hp.connect(aud.vtG);                                       // valve train and mechanical hiss
+  const n1 = aud.noise(); aud.exF = c.createBiquadFilter(); aud.exF.type = 'lowpass'; aud.exF.frequency.value = 400; aud.exF.Q.value = 0.5; aud.exG = g(0); n1.connect(aud.exF); aud.exF.connect(aud.exG);   // exhaust and block rumble
+  const n2 = aud.noise(); aud.vtF = c.createBiquadFilter(); aud.vtF.type = 'lowpass'; aud.vtF.frequency.value = 1800; aud.vtF.Q.value = 0.5; aud.vtG = g(0); n2.connect(aud.vtF); aud.vtF.connect(aud.vtG);       // valve train, intake and mechanical hiss
   aud.wh = mk('triangle', 300); aud.whG = g(0); aud.wh.connect(aud.whG);                                                                                                                                   // starter gear whine
   aud.mo = mk('sawtooth', 40); aud.moF = lp(500); aud.moG = g(0, aud.moF); aud.mo.connect(aud.moG);                                                                                                       // starter motor growl
 }
@@ -640,13 +641,12 @@ function ratchet() { const c = aud.ctx, t = c.currentTime, n = c.createBufferSou
 function audioUpdate(s, dt) {
   if (!aud.ctx) return; const c = aud.ctx, t = c.currentTime, rpm = s.rpm, fire = s.fires !== lastFires || s.ign_ok && s.fuel_ok && rpm > 300, ok = aud.on && rpm > 3 ? 1 : 0;
   aud.master.gain.setTargetAtTime(aud.on ? 0.6 : 0, t, 0.05);
-  const f = Math.max(1, rpm / 20) * (1 + 0.006 * (Math.random() - 0.5)), load = 0.35 + 0.65 * Math.min(1, s.plate * 1.4), running = rpm > 300 && s.ign_ok;
-  aud.o1.frequency.setTargetAtTime(f, t, 0.03); aud.o2.frequency.setTargetAtTime(f * 2, t, 0.03); aud.o3.frequency.setTargetAtTime(f / 2, t, 0.03);
+  const load = 0.35 + 0.65 * Math.min(1, s.plate * 1.4), running = rpm > 300 && s.ign_ok;
   const blend = Math.max(0, Math.min(1, (rpm - 320) / 300));                                                  // below about 320 rpm the continuous tone is off and each event is its own thump
-  const fg = ok * blend * (running ? 0.16 * load : 0.05);
-  aud.fireG.gain.setTargetAtTime(fg, t, 0.04); aud.g2.gain.setTargetAtTime(fg * 0.5, t, 0.04); aud.g3.gain.setTargetAtTime(running ? fg * 0.35 * blend : 0, t, 0.04);
-  aud.fireF.frequency.setTargetAtTime(running ? 250 + 650 * load * Math.min(1, rpm / 1800) : 160, t, 0.05);
-  aud.exF.frequency.setTargetAtTime(250 + rpm * 0.35, t, 0.05); aud.exG.gain.setTargetAtTime(ok * (running ? 0.10 * load : 0.01), t, 0.05);
+  const A = ok * blend * (running ? 0.2 * (0.55 + 0.45 * load) : 0.06);                                       // firing tone amplitude
+  for (const od of aud.ords) { od.o.frequency.setTargetAtTime(rpm / 60 * od.k * (1 + 0.003 * (Math.random() - 0.5)), t, 0.03); od.gg.gain.setTargetAtTime(A * od.a, t, 0.04); }
+  aud.fireF.frequency.setTargetAtTime(running ? 500 + 300 * load : 200, t, 0.05);
+  aud.exF.frequency.setTargetAtTime(300 + rpm * 0.08, t, 0.05); aud.exG.gain.setTargetAtTime(ok * (running ? 0.12 * (0.6 + 0.4 * load) : 0.01), t, 0.05);
   aud.vtG.gain.setTargetAtTime(ok * Math.min(1, rpm / 1800) * 0.012 * (running ? 1 : 0.4), t, 0.05);
   const st = s.contacts ? Math.min(1, s.i_start / 1200) : 0;                                                // starter: gear whine at the ring gear tooth rate (163 teeth) and a motor growl
   aud.wh.frequency.setTargetAtTime(Math.max(60, 163 * rpm / 60), t, 0.02); aud.whG.gain.setTargetAtTime(s.meshed && rpm > 3 ? 0.025 * (0.3 + st) : 0, t, 0.03);

@@ -59,3 +59,5 @@ The real engine panel has only three controls, modeled in `engine_model` and the
 - **Start pushbutton** energizes the starter solenoid, in parallel with the ladder's starter output (pin 27).
 
 Sim: `GET http://127.0.0.1:5021/panel?kill=1&override=0&start=1` (any subset, 0 or 1; also returned as `panel` by `/fault`). Ladder input pins: 35 G lead grounded, 36 start pushbutton, 37 kill knob pulled, 38 override on. State register bits 16 (G lead), 32 (kill), 64 (override), 128 (start pushbutton). Page keys: K kill, O override, S hold for the pushbutton (or click the 3D switches).
+
+Sound retune (Dec 27): the running engine tone is built from crank-order partials measured from a real engine video (firing tone dominant, weak highs). Starting sounds are unchanged until a real start recording is available.
