@@ -736,7 +736,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'r') { ctl.ign = true; ctl.fuel = true; ctl.auto = { t: 0 }; ctl.autoOvr = true; ctl.msg = (!LINK && ctl.thrTarget < 1) ? 'Throttle is at 0 %, the plate is shut and it will not fire. Press ] to open the throttle first.' : ''; }
   else if (k === 't') { ctl.ign = false; ctl.fuel = false; ctl.auto = null; ctl.autoOvr = false; ctl.thrTarget = 0; }
   else if (k === 'k') setPanel('kill', !ctl.kill); else if (k === 'o') setPanel('override', !ctl.override);
-  else if (k === 'i') ctl.ign = !ctl.ign; else if (k === 'g') ctl.fuel = !ctl.fuel;
+  else if (k === 'g') ctl.fuel = !ctl.fuel;
   else if (e.code === 'BracketRight' || e.code === 'BracketLeft') { const st = e.shiftKey ? 10 : 1; ctl.thrTarget = Math.max(0, Math.min(100, ctl.thrTarget + (e.code === 'BracketRight' ? st : -st))); e.preventDefault(); }   // ] = 1 %, shift + ] = 10 %
   else if (k === 'x') { ctl.xray = !ctl.xray; xrayMats.forEach((m, i) => { m.transparent = ctl.xray; m.opacity = ctl.xray ? (i < 2 ? 0.16 : 0.2) : 1; m.depthWrite = !ctl.xray; m.needsUpdate = true; }); waterG.visible = ctl.xray; }
   else if (k === 'd') toggleHud();
@@ -834,7 +834,7 @@ function hud(s) {
   }
   $('v_bat').nextSibling.textContent = s.i_start > 5 ? 'V  (starter ' + s.i_start.toFixed(0) + ' A)' : 'V';
   const chip = (id, txt, cls) => { const e = $(id); e.textContent = txt; e.className = 'chip ' + cls; };
-  chip('c_ign', s.ign_ok ? 'Ignition firing' : (ctl.ign && !LINK ? 'Ignition on' : 'Ignition off'), s.ign_ok ? 'good' : (ctl.ign && !LINK ? 'on' : ''));
+  chip('c_ign', s.ign_ok ? 'Ignition firing' : (s.ecm_sync ? 'ECM synced, no spark' : 'ECM waiting for flywheel'), s.ign_ok ? 'good' : (s.ecm_sync ? 'on' : ''));
   chip('c_gas', s.fuel_ok ? 'Gas open' : 'Gas closed', s.fuel_ok ? 'on' : '');
   chip('c_g', s.g_lead ? 'G lead grounded: ' + (s.kill ? 'kill knob' : (s.oil_psi < 10 ? 'Murphy low oil' : 'Murphy high water temp')) : 'G lead free', s.g_lead ? 'fault' : 'good');
   chip('c_ovr', s.override ? 'Override ON (Murphy bypassed)' : 'Override off', s.override ? 'on' : ''); chip('c_kill', s.kill ? 'Kill knob pulled' : 'Kill knob in', s.kill ? 'fault' : '');
