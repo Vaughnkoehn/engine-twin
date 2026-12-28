@@ -627,12 +627,12 @@ function audioStart() {
   aud.nbuf = nb; aud.noise = () => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; n.start(); return n; };
   const n1 = aud.noise(); aud.exF = c.createBiquadFilter(); aud.exF.type = 'lowpass'; aud.exF.frequency.value = 400; aud.exF.Q.value = 0.5; aud.exG = g(0); n1.connect(aud.exF); aud.exF.connect(aud.exG);   // exhaust and block rumble
   const n2 = aud.noise(); aud.vtF = c.createBiquadFilter(); aud.vtF.type = 'lowpass'; aud.vtF.frequency.value = 1800; aud.vtF.Q.value = 0.5; aud.vtG = g(0); n2.connect(aud.vtF); aud.vtF.connect(aud.vtG);       // valve train, intake and mechanical hiss
-  aud.wh = mk('triangle', 300); aud.whG = g(0); aud.wh.connect(aud.whG); aud.wh2 = mk('triangle', 600); aud.wh2.connect(aud.whG); aud.mesh = c.createBiquadFilter(); aud.mesh.type = 'bandpass'; aud.mesh.frequency.value = 1900; aud.mesh.Q.value = 0.8; aud.meshG = g(0); aud.noise().connect(aud.mesh); aud.mesh.connect(aud.meshG);                                                                                                                                   // starter gear whine
+  aud.wh = mk('sine', 300); aud.whG = g(0, lp(900)); aud.wh.connect(aud.whG); aud.wh2 = mk('sine', 600); aud.wh2.connect(aud.whG); aud.mesh = c.createBiquadFilter(); aud.mesh.type = 'bandpass'; aud.mesh.frequency.value = 1900; aud.mesh.Q.value = 0.8; aud.meshG = g(0); aud.noise().connect(aud.mesh); aud.mesh.connect(aud.meshG);                                                                                                                                   // starter gear whine
   // IDLE CHUG (owner: the video tone does not translate over the range): at idle the firing tone is about 36 Hz and the lower orders are below what small speakers play, so everything went quiet.
   // This layer is a pulse-like firing train (harmonics falling about 1/n^0.7 with the lowest two weakened (they are inaudible anyway)) low passed near 300 Hz. It fades out toward the 1670 rpm reference, where the measured tone alone is used. Tuned by numbers only.
-  { const N = 14, im = new Float32Array(N + 1), re = new Float32Array(N + 1); for (let n = 1; n <= N; n++) im[n] = Math.pow(n, -0.7) * (n === 1 ? 0.2 : n === 2 ? 0.5 : 1);
+  { const N = 24, im = new Float32Array(N + 1), re = new Float32Array(N + 1); for (let n = 1; n <= N; n++) im[n] = Math.pow(n, -0.6) * (n < 4 ? 0.35 + 0.15 * n : 1);   // pulse train at the CRANK rate (12 per second at idle) so you hear countable lumps
     aud.chug = c.createOscillator(); aud.chug.setPeriodicWave(c.createPeriodicWave(re, im)); aud.chug.frequency.value = 30; aud.chug.start(); aud.chugF = lp(300); aud.chugG = g(0, aud.chugF); aud.chug.connect(aud.chugG); }
-  aud.mo = mk('triangle', 120); aud.moF = lp(900); aud.moG = g(0, aud.moF); aud.mo.connect(aud.moG);                                                                                                       // starter motor growl
+  aud.mo = mk('square', 60); aud.moF = lp(260); aud.moG = g(0, aud.moF); aud.mo.connect(aud.moG);                                                                                                       // starter motor growl
 }
 function clunk(level) { const c = aud.ctx; if (!c) return; const n = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * 0.15, c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.02)); n.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.35; const gg = c.createGain(); gg.gain.value = level; n.connect(f); f.connect(gg); gg.connect(aud.master); n.start(); }
@@ -664,13 +664,13 @@ function audioUpdate(s, dt) {
   const A = ok * blend * (running ? 0.2 * (0.45 + 0.55 * Math.min(1.3, ld)) * Math.pow(Math.min(1.3, r), 0.5) : 0.06);   // firing tone amplitude (0.2 at the reference)
   for (const od of aud.ords) { od.o.frequency.setTargetAtTime(rpm / 60 * od.k * (1 + 0.003 * (Math.random() - 0.5)), t, 0.03); od.gg.gain.setTargetAtTime(A * od.a * (od.k <= 2.5 ? lopeUp : 1), t, 0.04); }
   aud.fireF.frequency.setTargetAtTime(running ? 620 * Math.pow(Math.max(0.3, r), 0.7) * (0.75 + 0.25 * Math.min(1.3, ld)) : 200, t, 0.05);
-  aud.chug.frequency.setTargetAtTime(Math.max(5, rpm / 20), t, 0.03); aud.chugF.frequency.setTargetAtTime(250 + 150 * Math.min(1.3, r), t, 0.05);
-  aud.chugG.gain.setTargetAtTime(ok * blend * (running ? 0.16 * Math.pow(Math.max(0, 1 - Math.min(1, r)), 1.0) * (0.6 + 0.4 * Math.min(1.3, ld)) : 0.02), t, 0.05);
+  aud.chug.frequency.setTargetAtTime(Math.max(2, rpm / 60), t, 0.03); aud.chugF.frequency.setTargetAtTime(190 + 140 * Math.min(1.3, r), t, 0.05);
+  aud.chugG.gain.setTargetAtTime(ok * blend * (running ? 0.70 * Math.pow(Math.max(0, 1 - Math.min(1, r)), 1.0) * (0.6 + 0.4 * Math.min(1.3, ld)) : 0.02), t, 0.05);
   aud.exF.frequency.setTargetAtTime(300 + rpm * 0.08, t, 0.05); aud.exG.gain.setTargetAtTime(ok * (running ? 0.12 * Math.pow(Math.min(1.3, r), 2) * (0.5 + 0.5 * Math.min(1.3, ld)) : 0.01), t, 0.05);
   aud.vtG.gain.setTargetAtTime(ok * 0.012 * Math.pow(Math.min(1.3, r), 1.5) * (running ? 1 : 0.4), t, 0.05);
   const st = s.contacts ? Math.min(1, s.i_start / 1200) : 0;                                                // starter: gear whine at the ring gear tooth rate (163 teeth) and a motor growl
-  aud.wh.frequency.setTargetAtTime(Math.max(60, 163 * rpm / 60), t, 0.02); aud.wh2.frequency.setTargetAtTime(Math.max(120, 2 * 163 * rpm / 60), t, 0.02); aud.whG.gain.setTargetAtTime(s.meshed && rpm > 3 ? 0.04 * (0.3 + st) : 0, t, 0.03); aud.meshG.gain.setTargetAtTime(s.meshed && rpm > 3 && rpm < 400 ? 0.05 * (0.3 + st) : 0, t, 0.03);
-  aud.mo.frequency.setTargetAtTime(Math.max(80, 4 * rpm * 14.8 / 60), t, 0.03); aud.moG.gain.setTargetAtTime(st * 0.05, t, 0.03);   // 4 pole starter motor hum at 4 x armature speed
+  aud.wh.frequency.setTargetAtTime(Math.max(60, 163 * rpm / 60), t, 0.02); aud.wh2.frequency.setTargetAtTime(Math.max(120, 2 * 163 * rpm / 60), t, 0.02); aud.whG.gain.setTargetAtTime(s.meshed && rpm > 3 ? 0.006 * (0.3 + st) : 0, t, 0.03); aud.meshG.gain.setTargetAtTime(s.meshed && rpm > 3 && rpm < 400 ? 0.012 * (0.3 + st) : 0, t, 0.03);
+  aud.mo.frequency.setTargetAtTime(Math.max(45, rpm * 14.8 / 60 * 1.0), t, 0.03); aud.moG.gain.setTargetAtTime(st * 0.14, t, 0.03);   // 4 pole starter motor hum at 4 x armature speed
   if (s.contacts && !aud.lastContacts) clunk(0.9); if (!s.contacts && aud.lastContacts) { clunk(0.4); if (rpm > 350) ratchet(); } aud.lastContacts = s.contacts;
   if (s.meshed && !aud.lastMesh) ping(); aud.lastMesh = s.meshed;
   // event thumps, one per 120 deg of crank (cylinder event); rpm above about 600 uses the continuous tone instead
