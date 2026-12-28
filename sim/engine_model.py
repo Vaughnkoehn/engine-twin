@@ -34,7 +34,7 @@ CFG = {
     "j_engine": 5.0, "j_driveline": 2.5, "fmep0": 1.6e5, "fmep_k": 0.5e5, "fric_cold_per_f": 0.012,
     "pump_kw_rated": 85.0, "pump_rpm_rated": 1800.0, "gear_ratio": 1.0,
     # --- governor ---
-    "idle_rpm": 700.0, "rated_rpm": 1800.0, "droop": 0.05, "gov_tau": 0.20, "rpm_filter_tau": 0.05, "gov_td": 0.20,
+    "idle_rpm": 700.0, "rated_rpm": 1800.0, "rpm_at_half": 1800.0, "droop": 0.05, "gov_tau": 0.20, "rpm_filter_tau": 0.05, "gov_td": 0.20,
     "map_min": 0.18, "map_exp": 0.7,
     # --- starter and battery (12 V) ---
     "v_oc": 12.6, "r_batt": 0.0022, "r_motor": 0.0025, "k_e": 0.55, "start_eff": 0.9, "start_l_tau": 0.008,
@@ -50,7 +50,7 @@ SRC = {
     "afr_stoich": "published", "phi_run": "estimate", "eta_comb": "estimate", "burn_deg": "estimate",
     "k_leak": "estimate", "adv_run": "estimate", "adv_crank": "estimate", "ign_min_v": "estimate", "ign_min_rpm": "estimate", "ecm_sync_revs": "estimate",
     "carb_full_rpm": "estimate", "gas_min_rpm": "estimate", "eta_vol": "estimate", "fuel_lag_s": "estimate", "j_driveline": "estimate", "phi_lean_limit": "published", "j_engine": "estimate", "fmep0": "estimate",
-    "pump_kw_rated": "estimate", "gear_ratio": "estimate", "idle_rpm": "owner", "rated_rpm": "owner", "droop": "estimate",
+    "pump_kw_rated": "estimate", "gear_ratio": "estimate", "idle_rpm": "owner", "rated_rpm": "owner", "rpm_at_half": "owner", "droop": "estimate",
     "v_oc": "owner", "r_batt": "estimate", "r_motor": "estimate", "k_e": "estimate", "ring_teeth": "estimate",
     "pinion_teeth": "estimate", "oil_psi_per_rpm": "published", "oil_base_psi": "published", "trip_oil_psi": "estimate", "trip_water_f": "estimate",
 }
@@ -183,7 +183,7 @@ class EngineModel:
         # --- charging: alternator holds the bus up once it is turning fast enough ---
         if rpm_now > c["alt_cut_in_rpm"] and self.i_start < 1.0: self.v_batt = max(self.v_batt, c["alt_volts"])
         # --- governor (hydromechanical, proportional with droop) ---
-        setpoint = c["idle_rpm"] + (c["rated_rpm"] - c["idle_rpm"]) * self.thr / 100.0
+        setpoint = c["idle_rpm"] + 2.0 * (c["rpm_at_half"] - c["idle_rpm"]) * self.thr / 100.0   # owner Dec 27: 50 % throttle = about 1750 rpm, 100 % would overspeed (setpoint keeps rising linearly)
         accel = (rpm_now - self.rpm_f) / c["rpm_filter_tau"]            # rpm per second, smooth (derivative of the filtered speed)
         plate_t = (setpoint - self.rpm_f - c["gov_td"] * accel) / (c["droop"] * setpoint)   # flyweight governor with a dashpot (rate term)
         plate_t = 0.0 if plate_t < 0.0 else (1.0 if plate_t > 1.0 else plate_t)

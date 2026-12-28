@@ -658,7 +658,7 @@ function audioUpdate(s, dt) {
   // Scaling from the owner's 1670 rpm video (the only measured point). RULES ARE ASSUMED, not measured: standard engine behavior anchored at 1670 rpm and a throttle plate of about 0.8 there.
   // r = speed ratio; ld = load relative to the reference. Tone level follows mean pressure (load) and a little speed, exhaust noise follows speed squared and load,
   // mechanical noise (valve train, gears) follows speed only, and the low orders (the lope between cylinders) are stronger when slow and lightly loaded.
-  const REF_RPM = 1670, REF_PLATE = 0.8, r = Math.max(0.05, rpm / REF_RPM), ld = Math.min(1.4, Math.max(0.05, s.plate / REF_PLATE)), running = rpm > 300 && s.ign_ok;
+  const REF_RPM = 1670, REF_PLATE = 0.52, r = Math.max(0.05, rpm / REF_RPM), ld = Math.min(1.4, Math.max(0.05, s.plate / REF_PLATE)), running = rpm > 300 && s.ign_ok;
   const lopeUp = 1 + 1.6 * Math.max(0, 1 - r) * (1.4 - Math.min(1, ld));                                        // orders 1 to 2.5 get up to about 2.5x louder at idle and light load
   const blend = Math.max(0, Math.min(1, (rpm - 320) / 300));                                                  // below about 320 rpm the continuous tone is off and each event is its own thump
   const A = ok * blend * (running ? 0.2 * (0.45 + 0.55 * Math.min(1.3, ld)) * Math.pow(Math.min(1.3, r), 0.5) : 0.06);   // firing tone amplitude (0.2 at the reference)
