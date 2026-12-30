@@ -123,12 +123,12 @@
 const Q = new URLSearchParams(location.search);
 const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Q.get('shot') ? 1 : Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Q.get('shot') ? 1 : Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));   // phones: less fill for the surface shader
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfd8e0);
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x8a6a4a, 0.7));
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a6a4a, 0.7); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 0.8); sun.position.set(-4, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 20 }); scene.add(sun);
 
@@ -139,8 +139,15 @@ const mat = {
   grey: M(0x9aa3aa, 0.6, 0.25), deck: M(0x3a3631, 0.85, 0.3), floor: M(0x9a7857, 1, 0), white: M(0xe9e7de, 0.7, 0), rubber: M(0x161616, 0.8, 0.1),
 };
 const add = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const cyl = (r, h, s = 28, r2) => new THREE.CylinderGeometry(r2 ?? r, r, h, s);
+const box = (w, h, d) => { const lo = Math.min(w, h, d); if (lo < 0.012) return new THREE.BoxGeometry(w, h, d);
+  // same outer size, edges rounded like a casting or cut plate
+  const r = Math.min(0.012, lo * 0.2), g = new THREE.BoxGeometry(2, 2, 2, 5, 5, 5), P = g.attributes.position, N = g.attributes.normal, hs = [w / 2, h / 2, d / 2], v = [0, 0, 0], q = [0, 0, 0];
+  for (let i = 0; i < P.count; i++) { const c = [P.getX(i), P.getY(i), P.getZ(i)];
+    for (let k = 0; k < 3; k++) { const a = Math.abs(c[k]), inner = hs[k] - r; v[k] = Math.sign(c[k]) * (a > 0.9 ? inner + r : a > 0.5 ? inner + 0.55 * r : inner); q[k] = Math.max(-inner, Math.min(inner, v[k])); }
+    const n = [v[0] - q[0], v[1] - q[1], v[2] - q[2]], L = Math.hypot(...n) || 1;
+    P.setXYZ(i, q[0] + n[0] / L * r, q[1] + n[1] / L * r, q[2] + n[2] / L * r); N.setXYZ(i, n[0] / L, n[1] / L, n[2] / L); }
+  return g; };
+const cyl = (r, h, s, r2) => new THREE.CylinderGeometry(r2 ?? r, r, h, s ?? (r > 0.04 ? 56 : 28));     // bigger rounds get more sides
 const _up = new THREE.Vector3(0, 1, 0);
 const strut = (p, a, b, r, m) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A); const o = add(p, cyl(r, d.length(), 10), m); o.position.copy(A.clone().add(B).multiplyScalar(0.5)); o.quaternion.setFromUnitVectors(_up, d.normalize()); return o; };
 const hose = (p, pts, r, m) => add(p, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 48, r, 8, false), m);
@@ -654,9 +661,102 @@ const body = new THREE.Group(); engine.add(body);
 const STILL = new Set(['Stand', 'Coolant reservoir', 'Well pipe', 'Gearbox', 'Gearbox frame', 'Oil dripper', 'Oil supply drum', 'Cooling pipes', 'Water main north', 'Water tank', 'Engine brackets', 'Well drive line', 'Muffler post', 'Gas pipe']);
 engine.children.slice().forEach((ch) => { if (ch !== body && !(ch.userData.part && STILL.has(ch.userData.part))) body.add(ch); });
 // X-ray: pipes go see-through and the water shows (well water in the main pipe, engine coolant in the cooling pipes), moving with engine speed
+// ---------- REALISM 1: small details on the engine (bolt heads, ribs, pulley grooves). No dimensions changed. ----------
+{ const hex = (r, l) => new THREE.CylinderGeometry(r, r, l, 6), hm = mat.paint;
+  const bx = (x, y, z, r = 0.011) => { add(engine, hex(r * 1.45, 0.003), hm, x, y, z).rotation.z = Math.PI / 2; add(engine, hex(r, 0.012), hm, x - 0.006 * Math.sign(-x - 0.1), y, z).rotation.z = Math.PI / 2; };
+  const bz = (x, y, z, dir, r = 0.011) => { add(engine, hex(r * 1.45, 0.003), hm, x, y, z).rotation.x = Math.PI / 2; add(engine, hex(r, 0.012), hm, x, y, z + dir * 0.006).rotation.x = Math.PI / 2; };
+  for (const x of [-0.284, 0.07]) { const o = Math.sign(x + 0.1) * 0.004;
+    for (const y of [0.43, 0.8]) { add(engine, box(0.016, 0.03, 1.09), mat.paint, x - o, y, 0); for (let z = -0.5; z <= 0.501; z += 0.125) bx(x + o, y, z, 0.009); }   // cast ledges along the block
+    for (let z = -0.52; z <= 0.521; z += 0.104) bx(x, 0.247, z, 0.01); }                                                                                              // pan bolts
+  for (const [z, w, h, y] of [[-0.35, 0.2, 0.14, 0.45], [-0.05, 0.16, 0.12, 0.62], [0.4, 0.2, 0.2, 0.58]]) for (const dz of [-1, 1]) for (const dy of [-1, 1]) bx(-0.289, y + dy * (h / 2 - 0.018), z + dz * (w / 2 - 0.018), 0.007);
+  for (let i = 0; i < 6; i++) for (const dz of [-0.06, 0.06]) { bx(-0.253, 0.925, -0.4125 + i * 0.165 + dz); bx(-0.253, 1.085, -0.4125 + i * 0.165 + dz); }          // head bolts
+  for (let i = 0; i <= 4; i++) { const t = i / 4; for (const x of [-0.262, 0.048]) bz(x, 0.27 + t * 0.46, -0.642, -1, 0.009); if (i % 4 === 0) for (const x of [-0.18, -0.1, -0.02]) bz(x, 0.27 + t * 0.46, -0.642, -1, 0.009); }
+  for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7; bz(-0.12 + Math.cos(a) * 0.262, 0.364 + Math.sin(a) * 0.262, 0.562, -1, 0.012); }                          // flywheel housing
+  const groove = (g, r, z) => { const o = add(g, new THREE.TorusGeometry(r, 0.0045, 8, 40), mat.black, 0, 0, z); o.castShadow = false; };
+  for (const sp of spinners) { const g = sp.g; if (Math.abs(g.position.z + 0.68) < 1e-3) for (const z of [-0.02, 0.012]) groove(g, 0.12, z);
+    if (Math.abs(g.position.z + 0.72) < 1e-3) { for (const z of [-0.018, 0.012]) groove(g, 0.085, z); groove(g, 0.065, -0.06); } }
+  for (const y of [1.29, 1.45, 1.59]) { const o = add(parts['Air cleaner and mixer'], new THREE.TorusGeometry(0.171, 0.004, 8, 48), mat.zinc, -0.275, y, -0.17); o.rotation.x = Math.PI / 2; }   // rolled seams on the can
+  add(parts['Air cleaner and mixer'], cyl(0.012, 0.03, 6), mat.steel, -0.275, 1.632, -0.17);
+}
 const xrayMats = [housingMat, flangeBoxMat], pipeHex = new Set([0x4b3a30, 0xd8d5c8, 0x6b6f73, 0xdadcd8]), cloneMap = new Map();
 function xrayize(root) { root.traverse((o) => { if (o.isMesh && o.material && o.material.color && pipeHex.has(o.material.color.getHex())) { let m = cloneMap.get(o.material); if (!m) { m = o.material.clone(); cloneMap.set(o.material, m); xrayMats.push(m); } o.material = m; } }); }
 ['Stand', 'Well pipe', 'Water main north', 'Cooling pipes'].forEach((n) => xrayize(parts[n]));
+
+// ---------- REALISM 2: light, sky, ground, worn paint, rust and cast texture (looks only; nothing moves) ----------
+const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'varying vec3 d; void main(){ float h = d.y; vec3 c = mix(vec3(0.93,0.74,0.55), vec3(0.62,0.72,0.82), smoothstep(0.0,0.18,h)); c = mix(c, vec3(0.30,0.46,0.72), smoothstep(0.18,0.75,h)); c = mix(c, vec3(0.45,0.34,0.24), smoothstep(0.0,-0.05,h)); gl_FragColor = vec4(c,1.0); }' }));
+scene.add(sky);
+{ const es = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer), lin = sky.material.clone();
+  lin.fragmentShader = 'varying vec3 d; void main(){ float h = d.y; vec3 c = mix(vec3(0.85,0.55,0.34), vec3(0.36,0.46,0.60), smoothstep(0.0,0.2,h)); c = mix(c, vec3(0.14,0.24,0.46), smoothstep(0.2,0.8,h)); c = mix(c, vec3(0.14,0.095,0.06), smoothstep(0.02,-0.1,h)); c += vec3(5.0,3.6,2.2) * pow(max(dot(d, normalize(vec3(-4.0,4.5,3.0))),0.0), 60.0); gl_FragColor = linearToOutputTexel(vec4(c,1.0)); }';
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), lin)); scene.environment = pm.fromScene(es, 0.02).texture; pm.dispose(); }
+scene.fog = new THREE.Fog(0xd9c2a4, 12, 44);
+hemi.intensity = 0.18; sun.color.set(0xffe2bd); sun.intensity = 2.3; sun.position.set(-4, 5.5, 3); renderer.toneMappingExposure = 1.0;
+sun.target.position.set(0, 0, -0.8); scene.add(sun.target); sun.position.z -= 0.8;
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 4, bottom: -4, near: 1, far: 20 }); sun.shadow.camera.updateProjectionMatrix();
+const sm = matchMedia('(pointer: coarse)').matches ? 2048 : 4096; sun.shadow.mapSize.set(sm, sm); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.006;
+{ // gravel ground
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#80684f'; g.fillRect(0, 0, 512, 512);
+  const blob = (x, y, r, col) => { g.fillStyle = col; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { g.beginPath(); g.ellipse(x + ox, y + oy, r, r * 0.75, x, 0, 7); g.fill(); } };
+  for (let i = 0; i < 90; i++) blob(rnd() * 512, rnd() * 512, 20 + rnd() * 50, rnd() < 0.5 ? 'rgba(70,50,34,0.12)' : 'rgba(178,150,112,0.12)');
+  for (let i = 0; i < 2600; i++) { const s = 0.7 + Math.pow(rnd(), 5) * 4.5, x = rnd() * 512, y = rnd() * 512, l = 84 + rnd() * 60 | 0; blob(x + 1, y + 1, s, 'rgba(40,28,18,0.45)'); blob(x, y, s, `rgb(${l + 24},${l + 6},${l - 18})`); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(48, 48); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+  floor.geometry = new THREE.PlaneGeometry(90, 90); floor.material = new THREE.MeshStandardMaterial({ map: t, roughness: 1, metalness: 0, envMapIntensity: 0.5 }); }
+// soft contact shade on the ground under the heavy pieces
+const contact = new THREE.Group(); scene.add(contact);
+{ const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 8, 64, 64, 63);
+  gr.addColorStop(0, 'rgba(20,12,6,0.6)'); gr.addColorStop(1, 'rgba(20,12,6,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  for (const [x, z, w, d] of [[-0.12, -0.1, 1.7, 3.1], [-0.12, 2.84, 1.2, 1.2], [2.2, -3.6, 3.6, 3.6]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); o.rotation.x = -Math.PI / 2; o.position.set(x, -0.547, z); contact.add(o); } }
+{ // surface wear: every solid material gets grime, runs, dust, chips of rust and a fine cast grain, fixed to the part so it moves with it
+  const NOISE = `varying vec3 vW; uniform float uGrime, uChip, uDust, uSpot, uBump;
+float h13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x), mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x), f.y), mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x), mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x), f.y), f.z); }
+float fb(vec3 p){ return 0.55*vn(p) + 0.3*vn(p*2.13+7.1) + 0.15*vn(p*4.7+3.3); }
+`;
+  const wear = (grime, chip, dust, spot, bump) => function (sh) {
+    Object.assign(sh.uniforms, { uGrime: { value: grime }, uChip: { value: chip }, uDust: { value: dust }, uSpot: { value: spot }, uBump: { value: bump } });
+    sh.vertexShader = 'attribute vec3 aW; varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = aW;');
+    sh.fragmentShader = NOISE + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float fw = max(length(fwidth(vW)), 1e-5), fine = clamp(1.6 - fw * 90.0, 0.0, 1.0);
+        float big = fb(vW * 5.0), run = vn(vec3(vW.x * 34.0, vW.y * 2.2, vW.z * 34.0));
+        float dirt = smoothstep(0.42, 0.78, big) * 0.6 + smoothstep(0.58, 0.86, run) * 0.35 + smoothstep(0.55, -0.4, vW.y) * 0.25;
+        diffuseColor.rgb *= 1.0 - uGrime * min(dirt, 0.85);
+        diffuseColor.rgb *= 1.0 + uSpot * ((vn(vW * 38.0) - 0.5) * 0.7 + (fb(vW * 11.0) - 0.5) * 0.9);
+        float cn = fb(vW * 14.0 + 3.0) * 0.72 + vn(vW * 70.0) * 0.28;
+        float where = smoothstep(0.48, 0.72, fb(vW * 3.1 + 11.0) + smoothstep(0.6, 0.0, vW.y) * 0.15);   // paint fails in patches, more low down
+        float chip = uChip > 0.0 ? smoothstep(1.0 - uChip, 1.0 - uChip + 0.035, cn) * where : 0.0;
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.028, 0.010), vec3(0.020, 0.012, 0.008), vn(vW * 120.0)), chip);
+        vec3 up = normalize(cross(dFdx(vW), dFdy(vW)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.18, 0.09), uDust * smoothstep(0.55, 0.95, up.y) * smoothstep(0.25, 0.75, fb(vW * 23.0)));`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (fb(vW * 9.0) - 0.5) * 0.35 + chip * 0.3, 0.12, 1.0);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        metalnessFactor *= 1.0 - chip * 0.8;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { float hh = (vn(vW * 190.0) * 0.00045 * fine + fb(vW * 48.0) * 0.0009 - chip * 0.0006) * uBump;
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 bR = cross(sy, normal), bS = cross(normal, sx); float det = dot(sx, bR);
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(hh) * bR + dFdy(hh) * bS)); }`);
+  };
+  const P = { paint: [0.68, 0.34, 0.55, 0.14, 1], rusty: [0.4, 0.3, 0.3, 0.75, 1.6], galv: [0.3, 0.1, 0.3, 0.45, 0.25], black: [0.1, 0.14, 0.4, 0.15, 0.6], other: [0.35, 0.12, 0.35, 0.2, 0.7] };
+  const tint = new Map([[mat.paint, 0xa8946c], [mat.paintLt, 0xb29f77], [mat.intake, 0x97845f], [mat.dark, 0x625a44], [mat.zinc, 0xb9bcbc]]);
+  const done = new Map(), v = new THREE.Vector3(); scene.updateMatrixWorld(true);
+  const fix = (m) => { if (done.has(m)) return; done.set(m, true);
+    if (tint.has(m)) m.color.setHex(tint.get(m));
+    const c = m.color, x = c.getHex(), hsl = c.getHSL({});
+    const kind = [mat.paint, mat.paintLt, mat.intake, mat.dark].includes(m) || (m === mat.paint) ? 'paint'
+      : hsl.l > 0.55 && m.metalness < 0.5 ? 'other' : m === mat.zinc || (m.metalness >= 0.7) ? 'galv' : hsl.l < 0.16 ? 'black' : hsl.h < 0.11 && hsl.s > 0.15 && hsl.l < 0.45 ? 'rusty' : 'other';
+    m.userData.srgb = x; c.convertSRGBToLinear(); m.envMapIntensity = kind === 'galv' ? 1.1 : 0.7;
+    m.onBeforeCompile = wear(...P[kind]); m.needsUpdate = true; };
+  // materials copied from the engine paint (flywheel housing, side flange) take the same new colour
+  for (const [c, from] of [[housingMat, mat.paint], [flangeBoxMat, mat.paintLt]]) tint.set(c, tint.get(from));
+  const list = []; engine.parent.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o !== floor && o !== sky && o.material.isMeshStandardMaterial) list.push(o); });
+  for (const o of list) { const g = o.geometry.clone(), a = g.attributes.position, w = new Float32Array(a.count * 3);
+    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).toArray(w, i * 3); }
+    g.setAttribute('aW', new THREE.BufferAttribute(w, 3)); o.geometry = g; fix(o.material); }
+}
 const waterG = new THREE.Group(); waterG.visible = false; engine.add(waterG);
 const flows = [];
 function stripeTex(len) { const c = document.createElement('canvas'); c.width = 64; c.height = 4; const k = c.getContext('2d'), gr = k.createLinearGradient(0, 0, 64, 0);
@@ -935,7 +1035,7 @@ if (shot) {
   const o = new THREE.OrthographicCamera(cfg.l, cfg.l + W / cfg.s, cfg.t, cfg.t - H / cfg.s, 0.1, 50);
   o.position.set(cfg.dir * 6, 0, 0); o.up.set(0, 1, 0); o.lookAt(0, 0, 0); o.position.y = 0; o.lookAt(0, 0, 0); camera = o;
   ['bar', 'hudwrap'].forEach((i) => { const e = document.getElementById(i); if (e) e.style.display = 'none'; });
-  scene.background = null; renderer.setClearColor(0x000000, 0); floor.visible = false;
+  scene.background = null; renderer.setClearColor(0x000000, 0); floor.visible = false; sky.visible = contact.visible = false; scene.fog = null;
   sun.position.set(cfg.dir * 5, 6, 2);
   window.__ready = true;
   renderer.render(scene, camera);
